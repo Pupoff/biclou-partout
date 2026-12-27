@@ -1,0 +1,19 @@
+# Tout ce qui est personnel reste ici : le dépôt ne contient que le code
+data/sorties.js
+data/velo.js
+data/*.tmp
+photos/*
+!photos/demo-*
+brut/
+reglages.json
+outils/premier-jet.html
+*.zip
+*.gpx
+*.fit
+carte-*.json
+sauvegarde-*.json
+
+garage.html
+.libs/
+publication/
+__pycache__/

@@ -1,0 +1,57 @@
+/* L'atelier : la même carte blanche que le carnet, posée devant une scène de nuit */
+.atelier{background:#0b101c}
+#scene,#scene canvas{position:fixed;inset:0;width:100%;height:100%}
+#scene canvas{touch-action:none;cursor:grab;display:block}
+.bon{--c:#2fa36b;--t:#1a7048}.surveiller{--c:#ffc928;--t:#8a4a00}.changer{--c:#e2452a;--t:#b32a12}.libre{--c:#8b98b0;--t:#5a6a86}
+
+#vues{position:fixed;left:var(--panneau);right:0;bottom:18px;z-index:3;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;pointer-events:none}
+#vues>div{display:flex;padding:4px;border-radius:26px;background:rgba(18,26,44,.86);pointer-events:auto}
+#vues button{background:none;color:#dfe7f3;padding:0 13px;font-size:14px;min-height:40px}#vues button:hover{background:rgba(255,255,255,.1)}
+#vues [aria-pressed=true]{background:#fff;color:var(--encre)}#vues [aria-pressed=true]:hover{background:#fff}
+
+/* Étiquettes */
+#traits{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .25s}
+#traits path{fill:none;stroke:rgba(228,241,248,.42);stroke-width:1.2}#traits circle{fill:var(--c);stroke:#0b101c;stroke-width:2}
+#etiquettes{position:fixed;inset:0;pointer-events:none;transition:opacity .25s}
+.bouge #traits,.bouge #etiquettes{opacity:0}.bouge .etiquette{pointer-events:none!important}
+.etiquette{position:absolute;display:block;height:47px;min-height:0;padding:6px 11px 0;border-radius:12px;background:rgba(18,26,44,.9);color:#fff;text-align:left;font:600 13px/1.25 Nunito,system-ui,sans-serif;pointer-events:auto;overflow:hidden}
+.etiquette.info{pointer-events:none}.etiquette:hover{background:#26365a}.etiquette b{display:block;font-weight:800;overflow:hidden;text-overflow:ellipsis}.etiquette span{color:#c3cee0}
+.etiquette i{position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--c) var(--u),rgba(255,255,255,.14) 0)}
+
+/* Pièces */
+.bilan{margin:0 4px 6px;color:var(--doux)}
+.piece{width:100%;min-height:58px;padding:7px 8px;gap:12px;justify-content:flex-start;text-align:left;white-space:normal;background:none;border-radius:16px;font-weight:600;line-height:1.3}.piece:hover{background:var(--ciel)}
+.piece strong{display:block;font-weight:800;font-size:16px}.piece small{display:block;font-size:14px;color:var(--doux);overflow:hidden;text-overflow:ellipsis}
+.piece .age{margin-left:auto;text-align:right;white-space:nowrap;flex:none}.piece .age b{font-weight:800}
+.anneau{width:34px;height:34px;border-radius:50%;flex:none;background:radial-gradient(#fff 54%,transparent 57%),conic-gradient(var(--c) var(--u),var(--trait) 0)}
+b.bon,b.surveiller,b.changer{color:var(--t);font-weight:800}
+.carte-question{background:#fff6dc;border-radius:18px;padding:14px 16px 4px;margin-bottom:16px}.carte-question label{font:var(--main)}.carte-question p{margin:4px 0 12px}
+.atelier input,.atelier textarea{width:100%;min-height:44px;font:600 16px/1.4 Nunito,system-ui,sans-serif;color:var(--encre);background:var(--ciel);border:0;border-radius:14px;padding:9px 12px}.carte-question input{background:#fff}
+
+.famille+.famille{border-top:2px solid var(--ciel)}.famille>button:first-child{width:100%;min-height:48px;padding:0 10px 0 8px;gap:10px;justify-content:flex-start;background:none;border-radius:14px;font-size:16px}.famille>button:first-child:hover{background:var(--ciel)}
+.famille>button:first-child strong{font-weight:800}.famille>button:first-child small{margin-left:auto;color:var(--doux);font-size:14px;font-weight:600}.famille>button:first-child .ico{width:15px;height:15px;color:var(--doux);transition:transform .2s}.famille>[aria-expanded=true] .ico{transform:rotate(90deg)}
+
+/* Fiche */
+.chiffres.deux{grid-template-columns:1.15fr 1fr}
+.usure p{display:flex;justify-content:space-between;color:var(--doux)}.jauge i.bon,.jauge i.surveiller,.jauge i.changer{background:var(--c)}
+.fiche .note{margin:8px 0 14px;color:var(--doux)}
+.saisie{background:#fff6dc;border-radius:18px;padding:14px 14px 2px;margin-bottom:14px}.saisie label{display:block;font-weight:800;margin-bottom:10px}.saisie input{background:#fff!important;margin:4px 0 0!important;font-size:16px!important}
+.discret{background:none;color:var(--doux);padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}.discret:hover{background:none;color:var(--encre)}
+.atelier .etape strong{display:block;font-weight:800;line-height:1.35;padding-right:36px}.atelier .etape strong button{display:inline;min-height:0;padding:0;background:none;font:inherit;text-decoration:underline;text-underline-offset:3px;margin-right:6px}
+.etape.pose::before{background:var(--or);border-color:#b8560b}.etape.soin::before{border-color:#2fa36b}.etape p{white-space:pre-wrap}
+.etape .retirer{position:absolute;right:-6px;top:-10px;width:40px;min-height:40px;padding:0;background:none;display:inline-flex;color:var(--doux)}.etape .retirer:hover{color:var(--orange)}.etape .retirer .ico{width:14px;height:14px}
+.note-libre{margin-bottom:18px}.note-libre textarea{margin-bottom:8px;resize:vertical}
+.sans-3d #vues,.sans-3d #scene{display:none}
+
+/* Changer de vélo : une flèche de chaque côté de la scène */
+.fleche{position:fixed;top:50%;z-index:3;width:54px;height:54px;min-height:0;margin-top:-27px;padding:0;border-radius:50%;background:rgba(18,26,44,.86);color:#fff;transition:background .15s}.fleche:hover{background:#26365a}.fleche .ico{width:22px;height:22px}
+.fleche.avant{left:calc(var(--panneau) + 16px)}.pret .fleche.avant,.pret #vues{transition:left .3s}.fleche.apres{right:16px}.fleche[hidden],.zoom .fleche,.sans-3d .fleche{display:none}
+.ancien [data-mode=usure]{display:none}.ancien .etiquette span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.manque{margin:0 4px 14px;color:var(--doux);font-size:14px}
+
+@media (max-width:760px){
+  #vues{left:0;bottom:calc(var(--bas) + 10px)}#modes button{padding:0 11px}
+  #carnet{z-index:4}
+  .fleche{top:calc((100dvh - var(--bas)) / 2);width:46px;height:46px;margin-top:-23px}.fleche.avant{left:8px}.fleche.apres{right:8px}
+  .etiquette{padding:6px 9px 0}
+}
