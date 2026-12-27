@@ -13,11 +13,17 @@ Bouton **Mes sorties**, puis au choix :
 
 Il n'y a pas de compte. Les sorties sont lues et gardées dans le navigateur, elles ne sont envoyées nulle part.
 
-## Partager sa carte
+## L'atelier
 
-**Sorties > Partager** crée un fichier `carte-prenom.json` à envoyer à ses amis. Ils l'ouvrent sur le site et peuvent afficher les deux cartes ensemble.
+La page **Atelier** montre son vélo en 3D, avec l'âge et les kilomètres de chaque pièce. On y donne le nom du vélo et sa date d'arrivée, puis on note les pièces changées et les entretiens. Les kilomètres viennent des sorties de la carte.
 
-Ce fichier contient les traces entières, donc aussi le lieu de départ. Il sert également de sauvegarde, ou à passer sur un autre appareil.
+Deux vélos existent en 3D : un BMC URS et un Triban GRVL.
+
+## Partager
+
+**Carte > Sorties > Partager** crée un fichier `carte-prenom.json` à envoyer à ses amis. Il contient les sorties et le carnet du vélo, et s'ouvre depuis la carte ou depuis l'atelier.
+
+Les traces y sont entières, donc aussi le lieu de départ. Il sert également de sauvegarde, ou à passer sur un autre appareil.
 
 ## Modifier le site
 
@@ -26,7 +32,7 @@ C'est un site statique, sans étape de construction.
 1. Forker le dépôt.
 2. Dans **Settings > Pages**, choisir la branche `main` et le dossier `/ (root)`.
 
-Pour l'utiliser sur son ordinateur avec la synchro Garmin, les photos et le carnet d'entretien du vélo, lancer `python3 atelier.py`. Le détail est dans [LISEZMOI.md](LISEZMOI.md).
+Pour l'utiliser sur son ordinateur avec la synchro Garmin et les photos, lancer `python3 atelier.py`. Le détail est dans [LISEZMOI.md](LISEZMOI.md).
 
 Ne pas mettre ses sorties dans un dépôt public : `.gitignore` les écarte déjà.
 

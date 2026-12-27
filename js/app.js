@@ -311,24 +311,16 @@
     }
   });
   async function envoyer() {
-    const fichier = await Carnets.fichier(miennes);
+    const monVelo = perso ? await Carnets.velo() : await fetch('data/velo.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => t ? JSON.parse(t.slice(t.indexOf('=') + 1)) : null), fichier = await Carnets.fichier(miennes, monVelo);
     if (!large.matches && navigator.canShare?.({ files: [fichier] })) try { await navigator.share({ files: [fichier] }); return dialogue.close(); } catch (e) { if (e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = fichier.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
     dialogue.close(); dire(`<span><b>${esc(fichier.name)}</b>${pl(miennes.length, 'sortie')}</span>`, 6000);
   }
   async function recevoir(f) {
-    const c = Carnets.verifier(await f.text()), r = await Carnets.reglages();
-    const mienne = perso && (c.id === r.id || !miennes.length && !amis.some(a => a.id === c.id) && await laMienne(c)); // carnet vide : c'est peut-être ma carte, d'un autre appareil
-    if (mienne === null) return;
-    if (mienne) { await Carnets.reglages({ id: c.id, nom: c.nom }); const n = await Carnets.ajouter(c.sorties); if (qui !== 'moi') basculer('moi'); return recharger(n ? pl(n, 'sortie') + ' retrouvée' + (n > 1 ? 's' : '') : ''); }
-    if (c.id === r.id) return dire('C’est ta propre carte');
-    amis = await Carnets.poserAmi(c); basculer(c.id, true); dire(`<span><b>${esc(c.nom)}</b>${pl(c.sorties.length, 'sortie')}</span>`);
+    const r = await Carnets.recevoir(f, perso, Carnets.demander(dialogue)); if (!r) return; if (r.propre) return dire('C’est ta propre carte');
+    if (r.moi) { const n = r.ajoutees; if (qui !== 'moi') basculer('moi'); return recharger(n ? pl(n, 'sortie') + ' retrouvée' + (n > 1 ? 's' : '') : ''); }
+    amis = r.amis; basculer(r.ami, true); dire(`<span><b>${esc(r.carte.nom)}</b>${pl(r.carte.sorties.length, 'sortie')}</span>`);
   }
-  const laMienne = c => new Promise(ok => {
-    dialogue.innerHTML = `<div class="barre"><h2>Carte : ${esc(c.nom)}</h2></div><p class="aide">${pl(c.sorties.length, 'sortie')}${c.le ? `, le ${jour(c.le, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p><button class="fort large" data-reponse="1">C’est la mienne</button><button class="large" data-reponse="0">C’est celle d’un ami</button>`;
-    let v = null; dialogue.querySelectorAll('[data-reponse]').forEach(b => b.onclick = () => { v = b.dataset.reponse === '1'; dialogue.close(); }); dialogue.showModal();
-    dialogue.addEventListener('close', () => ok(v), { once: true });
-  });
   let survol = 0; for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListener(ev, e => {
     if (!(atelier || perso) || !e.dataTransfer?.types.includes('Files')) return; e.preventDefault();
     clearTimeout(survol); $('#depot').hidden = ev === 'drop'; if (ev === 'drop') deposer(e.dataTransfer.files); else survol = setTimeout(() => $('#depot').hidden = true, 200);
@@ -355,9 +347,8 @@
   installer(); if (publie) dessiner();
   const reponse = local ? api('GET', 'atelier').then(r => r.atelier, () => false) : Promise.resolve(false);
   const debut = Promise.all([reponse, Carnets.amis().catch(() => []), publie ? 0 : Carnets.miennes().catch(() => [])]).then(([v, a, m]) => {
-    atelier = v; perso = !v && !publie; amis = a; if (perso && m.length) { miennes = m; installer(); } $('#lieux').hidden = !v && !publie; dessiner();
+    atelier = v; perso = !v && !publie; amis = a; if (perso && m.length) { miennes = m; installer(); } dessiner();
   });
-  $('#lieux').hidden = !publie;
   map.once('style.load', async () => {
     try { jouets = Jouets.creer(carte); } catch (e) { console.warn('Pas de jouets 3D', e); }
     await debut; montrer();

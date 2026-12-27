@@ -306,9 +306,9 @@ const Velo3D = (() => {
     const base = pedaler; const tout = d => { base(d); const v = eclats.find(([g]) => g === pp[1][0])[1]; pp[1][0].position.z = v.z * ouvert; };
     const decal = k => { const e = eclats.find(([g]) => g === pieces[k]); return e ? e[1] : V(0, 0, 0); };
     racine.scale.setScalar(.001); racine.position.y = -SOL / 1000;
-    /* Les points d'étiquette suivent la géométrie */
+    /* Les points d'étiquette suivent la géométrie ; une pièce absente du modèle garde le sien */
     const place = { cintre: [bx, by + 12, 10], guidoline: [bx + R * .9, by - D * .62, ev(.4)], leviers: [bx + R + 51, by + 70, wh], direction: [...axe(4).slice(0, 2), 10], liquide: [bx + 46, by - 92, -40], selle: [-270 + sx, 722 + sy, 24], pneu_av: [AV[0], urs ? 411 : 406, 10], roue_av: [AV[0] + 197, -138, 8], disques: [AV[0] + 39, 112, -40], plaq_av: [AV[0] - 55, 130, -58], ...(urs ? {} : { fourche: [506, 236, 52], cadre: [212, 232, 21], tige: [-170, 574, 13] }) };
-    const vues = Object.fromEntries(Object.keys(pieces).map(k => [k, [place[k] || VUES[k][0], ...VUES[k].slice(1)]]));
+    const vues = Object.fromEntries(Object.keys(VUES).map(k => [k, [place[k] || VUES[k][0], ...VUES[k].slice(1)]]));
     return { racine, pieces, vues, sol: SOL, pedaler: tout, eclater: k => { eclater(k); tout(0); }, decal };
   }
 

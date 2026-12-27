@@ -57,6 +57,8 @@ const Entretien = (() => {
   }
   /* Les sorties de la carte, plus celles qui n'ont pas de trace GPS : elles usent le vélo autant que les autres */
   const toutes = (velo, sorties) => [...sorties, ...(velo?.sans_trace || [])];
+  /* Le vélo de quelqu'un qui commence son carnet : aucune pièce n'est supposée */
+  const vierge = () => ({ nom: 'Mon vélo', modele3d: 'urs', vierge: true, sans: ['varia'], journal: [], reperes: {}, modeles: Object.fromEntries(Object.keys(PIECES).map(k => [k, ''])) });
   const NIVEAUX = { bon: 'En forme', surveiller: 'À surveiller', changer: 'À changer', libre: 'Sans échéance' };
-  return { PIECES, FAMILLES, NIVEAUX, creer, toutes };
+  return { PIECES, FAMILLES, NIVEAUX, creer, toutes, vierge };
 })();

@@ -377,6 +377,7 @@ def noter_velo(m):
                 raise Souci("Ce repère est illisible")
             velo["reperes"][piece(k)] = {**velo["reperes"].get(k, {}), **propre}
         velo["journal"].sort(key=lambda e: e["le"], reverse=True)
+        velo["maj"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")  # le carnet le plus récent l'emporte quand on ouvre un fichier
         ecrire(VELO, PREFIXE_VELO + json.dumps(velo, ensure_ascii=False, indent=1))
         return velo
 
@@ -563,10 +564,10 @@ def exporter(avec_mes_sorties=False):
     dest.mkdir(exist_ok=True)
     for d in ("css", "js", "fond", "photos", "data"):  # le reste du dossier n'est pas touché
         shutil.rmtree(dest / d, ignore_errors=True)
-    (dest / "atelier.html").unlink(missing_ok=True)
     for d in ("css", "js", "fond"):
         shutil.copytree(ICI / d, dest / d)
-    shutil.copy(ICI / "index.html", dest)
+    for f in ("index.html", "atelier.html"):
+        shutil.copy(ICI / f, dest)
     (dest / "data").mkdir()
     shutil.copy(ICI / "data/demo.js", dest / "data")
     for d in PHOTOS.glob("demo-*"):
@@ -580,7 +581,6 @@ def exporter(avec_mes_sorties=False):
 def exporter_mes_sorties(dest):
     """En plus, mes sorties et mon vélo en lecture seule, les traces coupées autour des zones privées."""
     zones = reglages().get("zones_privees", [])
-    shutil.copy(ICI / "atelier.html", dest)
     sorties, publiees = charger(), []
 
     def cache(p):

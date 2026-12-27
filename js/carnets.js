@@ -28,18 +28,39 @@ const Carnets = (() => {
   const modifier = async (id, m) => { let s; await changer('miennes', l => { s = l.find(s => s.id === id); if ('nom' in m) s.nom = String(m.nom).trim().slice(0, 80); if ('note' in m) s.note = String(m.note).trim().slice(0, 4000); return l; }); return s; };
   const retirer = id => changer('miennes', l => l.filter(s => s.id !== id));
 
+  /* ---- Mon vélo : mêmes règles que noter_velo dans atelier.py ---- */
+  const velo = () => lire('velo');
+  const noterVelo = (m, vierge) => changer('velo', v => {
+    v = { journal: [], modeles: {}, reperes: {}, ...(v || vierge) }; const mot = (t, n) => String(t ?? '').trim().slice(0, n);
+    if (m.depuis) v.depuis = m.depuis; if ('nom' in m) v.nom = mot(m.nom, 40) || 'Mon vélo'; if (m.modele3d) v.modele3d = m.modele3d;
+    if (m.ajouter) v.journal = [...v.journal, { ...m.ajouter, id: alea().slice(0, 10), texte: mot(m.ajouter.texte, 500) }]; if (m.retirer) v.journal = v.journal.filter(e => e.id !== m.retirer);
+    for (const k in m.modeles) v.modeles = { ...v.modeles, [k]: mot(m.modeles[k], 80) }; for (const k in m.reperes) v.reperes = { ...v.reperes, [k]: { ...v.reperes[k], ...m.reperes[k] } };
+    v.journal.sort((a, b) => a.le < b.le ? 1 : -1); v.maj = new Date().toISOString(); return v;
+  });
+
   /* ---- Les amis ---- */
   const amis = async () => ((await lire('amis')) || []);
   const poserAmi = c => changer('amis', l => { l ||= []; const a = l.find(a => a.id === c.id); if (a) Object.assign(a, c); else { let rang = 1; while (l.some(a => a.rang === rang)) rang++; l.push({ ...c, rang }); } return l; });
   const retirerAmi = id => changer('amis', l => l.filter(a => a.id !== id));
 
   /* ---- Le fichier ---- */
-  async function fichier(sorties) {
-    const { id, nom } = await reglages(), v = { carteVelo: 1, id, nom: nom || 'moi', le: new Date().toISOString().slice(0, 10), sorties: sorties.map(s => ({ ...s, photos: [] })) };
+  async function fichier(sorties, monVelo) {
+    const { id, nom } = await reglages(), v = { carteVelo: 1, id, nom: nom || 'moi', le: new Date().toISOString().slice(0, 10), ...(monVelo && { velo: monVelo }), sorties: sorties.map(s => ({ ...s, photos: [] })) };
     const f = v.nom.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'velo';
     return new File([JSON.stringify(v)], `carte-${f}.json`, { type: 'application/json' });
   }
   /* Un fichier reçu n'est jamais cru sur parole : on ne garde que ce qu'on attend, au bon format */
+  const estJour = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(d) && !isNaN(Date.parse(d)), estPiece = k => /^[a-z_]{2,20}$/.test(k);
+  function verifierVelo(v, ancien) {
+    if (!v || typeof v !== 'object') return null; const mot = (t, n) => String(t ?? '').trim().slice(0, n), liste = l => Array.isArray(l) ? l.slice(0, 5000) : [], nb = x => Number.isFinite(+x) && +x > 0 ? Math.min(2e5, +x) : 0, objet = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => estPiece(k)).map(([k, x]) => [k, f(x)]));
+    return {
+      nom: mot(v.nom, 40) || 'Mon vélo', modele3d: ['urs', 'triban'].includes(v.modele3d) ? v.modele3d : 'urs', depuis: estJour(v.depuis) ? v.depuis.slice(0, 10) : null, sans: liste(v.sans).filter(estPiece), modeles: objet(v.modeles, t => mot(t, 80)),
+      reperes: objet(v.reperes, r => ({ ...(nb(r?.km) && { km: nb(r.km) }), ...(nb(r?.mois) && { mois: nb(r.mois) }) })), ...(v.vierge && { vierge: true }),
+      journal: liste(v.journal).filter(e => e && estJour(e.le) && ['pose', 'soin', 'note'].includes(e.type) && (e.piece ? estPiece(e.piece) : e.type === 'note')).map(e => ({ id: mot(e.id, 40).replace(/[^\w-]/g, ''), le: e.le, type: e.type, ...(e.piece && { piece: e.piece }), texte: mot(e.texte, 500), ...(liste(e.entre).length === 2 && e.entre.every(estJour) && { entre: e.entre }) })),
+      sans_trace: liste(v.sans_trace).filter(s => s && estJour(s.date)).map(s => ({ date: s.date, km: nb(s.km) })), maj: mot(v.maj, 30),
+      ...(ancien ? { fin: estJour(v.fin) ? v.fin.slice(0, 10) : v.depuis, raison: mot(v.raison, 40) } : { autres: liste(v.autres).slice(0, 8).filter(a => a && estJour(a.depuis)).map(a => verifierVelo(a, true)) })
+    };
+  }
   function verifier(texte) {
     let v; try { v = JSON.parse(texte); } catch {} if (v?.carteVelo !== 1 || !Array.isArray(v.sorties) || typeof v.id !== 'string') throw new Error('Ce fichier n’est pas une carte');
     const mot = (t, n) => String(t ?? '').trim().slice(0, n), nb = x => Number.isFinite(+x) ? Math.max(0, +x) : 0, code = t => typeof t === 'string' && /^[?-~]+$/.test(t);
@@ -49,7 +70,21 @@ const Carnets = (() => {
       return p.c.length > 1 && p.boite[0] >= -180 && p.boite[2] <= 180 && p.boite[1] >= -85 && p.boite[3] <= 85 && p.c.every(q => Number.isFinite(q[0] + q[1])) && (!p.alt || p.alt.length === p.c.length) ? [o] : [];
     });
     if (!sorties.length) throw new Error('Cette carte est vide');
-    return { id: v.id.replace(/[^\w-]/g, '').slice(0, 40).replace(/^(moi|tous)?$/, 'ami'), nom: mot(v.nom, 24) || 'Ami', le: /^\d{4}-\d\d-\d\d$/.test(v.le) ? v.le : '', sorties: tri(sorties) };
+    return { id: v.id.replace(/[^\w-]/g, '').slice(0, 40).replace(/^(moi|tous)?$/, 'ami'), nom: mot(v.nom, 24) || 'Ami', le: /^\d{4}-\d\d-\d\d$/.test(v.le) ? v.le : '', velo: verifierVelo(v.velo), sorties: tri(sorties) };
   }
-  return { reglages, miennes, ajouter, modifier, retirer, amis, poserAmi, retirerAmi, fichier, verifier, get durable() { return durable; } };
+  /* Ouvre un fichier, depuis la carte ou l'atelier. Rend { moi, ajoutees }, { ami } ou null si on renonce.
+     Mon carnet : les sorties s'ajoutent, et le vélo noté le plus récemment l'emporte. */
+  async function recevoir(f, perso, demander) {
+    const c = verifier(await f.text()), r = await reglages(), la = await amis(), mienne = c.id === r.id || perso && !(await miennes()).length && !la.some(a => a.id === c.id) && await demander(c); // carnet vide : c'est peut-être ma carte, d'un autre appareil
+    if (mienne === null) return null; if (mienne && !perso) return { propre: true };
+    if (!mienne) return { ami: c.id, carte: c, amis: await poserAmi(c) };
+    await reglages({ id: c.id, nom: c.nom }); if (c.velo) await changer('velo', v => v && (v.maj || '') > c.velo.maj ? v : c.velo); return { moi: true, ajoutees: await ajouter(c.sorties) };
+  }
+  /* « C'est la mienne » ou « celle d'un ami » */
+  const demander = dialogue => c => new Promise(ok => {
+    const nom = document.createElement('i'); nom.textContent = c.nom; let v = null;
+    dialogue.innerHTML = `<div class="barre"><h2>Carte : ${nom.innerHTML}</h2></div><p class="aide">${c.sorties.length} sortie${c.sorties.length > 1 ? 's' : ''}${c.le ? ', le ' + new Date(c.le + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}</p><button class="fort large" data-reponse="1">C’est la mienne</button><button class="large" data-reponse="0">C’est celle d’un ami</button>`;
+    dialogue.querySelectorAll('[data-reponse]').forEach(b => b.onclick = () => { v = b.dataset.reponse === '1'; dialogue.close(); }); dialogue.addEventListener('close', () => ok(v), { once: true }); dialogue.showModal();
+  });
+  return { velo, noterVelo, recevoir, demander, reglages, miennes, ajouter, modifier, retirer, amis, poserAmi, retirerAmi, fichier, verifier, get durable() { return durable; } };
 })();

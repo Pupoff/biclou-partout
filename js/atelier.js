@@ -1,4 +1,5 @@
-/* L'atelier : le panneau d'entretien, les étiquettes autour du vélo et, en local, ce qu'on note dans le carnet. */
+/* L'atelier : le panneau d'entretien, les étiquettes autour du vélo et ce qu'on note dans le carnet :
+   avec atelier.py dans data/velo.js, sinon dans ce navigateur. */
 (() => {
   const $ = s => document.querySelector(s), pages = $('#pages'), large = matchMedia('(min-width:761px)');
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), nb = (v, d = 0) => v.toLocaleString('fr-FR', { maximumFractionDigits: d });
@@ -6,20 +7,23 @@
   const { PIECES, FAMILLES, NIVEAUX } = Entretien, COULEURS = { bon: '#2fa36b', surveiller: '#ffc928', changer: '#e2452a', libre: '#8b98b0' };
   const local = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16), aujourdhui = () => local().slice(0, 10);
 
-  const brut = (window.SORTIES || []).length ? window.SORTIES : window.DEMO || []; let velo = window.VELO || {}, C = null, CLES = [], rang = 0, atelier = false, onglet = 'pieces', choisie = null, saisie = null, famille = null, survolee = null, S = null, defile = 0;
+  /* perso : pas d'atelier.py derrière. qui : 'moi', ou un ami dont la carte contient le vélo. */
+  const publie = (window.SORTIES || []).length > 0 || !!window.VELO; let perso = false, qui = 'moi', amis = [], miennes = window.SORTIES || [], mien = window.VELO || {};
+  const brut = () => qui !== 'moi' ? amis.find(a => a.id === qui).sorties : miennes.length || perso ? miennes : window.DEMO || []; let velo = mien, C = null, CLES = [], rang = 0, atelier = false, onglet = 'pieces', choisie = null, saisie = null, famille = null, survolee = null, S = null, defile = 0;
   let mt = 0; const dire = (html, duree = 3600) => { const m = $('#message'); m.className = 'on'; m.innerHTML = html; clearTimeout(mt); mt = setTimeout(() => m.classList.remove('on'), duree); };
 
   /* La flotte : le vélo d'aujourd'hui, dont on tient le carnet, puis les anciens, qu'on regarde seulement */
-  const flotte = () => [velo, ...(velo.autres || [])], actuel = () => flotte()[rang], ecrire = () => atelier && !C.fini;
-  const compter = () => { C = Entretien.creer(actuel(), Entretien.toutes(velo, brut)); CLES = Object.keys(C.pieces); };
+  const flotte = () => [velo, ...(velo.autres || [])], actuel = () => flotte()[rang], ecrire = () => (atelier || perso) && qui === 'moi' && !C.fini;
+  const compter = () => { C = Entretien.creer(actuel(), Entretien.toutes(velo, brut())); CLES = Object.keys(C.pieces); };
   const COURT = { day: 'numeric', month: 'short', year: 'numeric' }, quand = (e, o) => e.entre ? `entre le ${jour(e.entre[0], { day: 'numeric', month: 'long' })} et le ${jour(e.entre[1], o)}` : jour(e.le, o);
 
   /* ---- Panneau ---- */
   const anneau = p => `<i class="anneau ${p.niveau}" style="--u:${Math.min(1, p.usure ?? 0) * 100}%"></i>`;
   const ligne = p => C.fini ? `<button class="piece" data-piece="${p.k}"><span><strong>${p.nom}</strong><small>${esc(p.modele)}</small></span></button>` : `<button class="piece" data-piece="${p.k}">${anneau(p)}<span><strong>${p.nom}</strong><small>${p.niveau === 'changer' || p.niveau === 'surveiller' ? `<b class="${p.niveau}">${NIVEAUX[p.niveau]}</b>` : esc(p.modele)}</small></span><span class="age"><b>${p.age.texte}</b><small>${p.kmPose ? nb(p.kmPose) + ' km' : ''}</small></span></button>`;
-  const arriveeLe = titre => `<form class="carte-question" data-form="depuis"><label for="depuis">${titre}</label><p>Les pièces d’origine comptent leur âge depuis ce jour.${C.confirme ? '' : ' Sans réponse, je pars de ta première sortie enregistrée.'}</p><div class="actions"><input type="date" id="depuis" value="${C.depuis}" max="${aujourdhui()}" required><button class="fort">Valider</button></div></form>`;
+  const arriveeLe = titre => { const date = `<input type="date" id="depuis" value="${C.depuis}" max="${aujourdhui()}" required>`; return `<form class="carte-question" data-form="depuis"><label for="depuis">${titre}</label>${perso ? `${date}<input type="text" name="nom" maxlength="40" aria-label="Nom du vélo" placeholder="Nom du vélo" value="${esc(velo.vierge && !C.confirme ? '' : velo.nom)}"><select name="modele3d" aria-label="Modèle en 3D">${[['urs', 'BMC URS'], ['triban', 'Triban GRVL']].map(([k, n]) => `<option value="${k}" ${k === velo.modele3d ? 'selected' : ''}>En 3D : ${n}</option>`).join('')}</select>` : `<p>Les pièces d’origine comptent leur âge depuis ce jour.${C.confirme ? '' : ' Sans réponse, je pars de la première sortie enregistrée.'}</p>`}<div class="actions">${perso ? '' : date}<button class="fort">Valider</button></div></form>`; };
+  const ouvrirFichier = '<label class="bouton fichier large">Ouvrir un fichier<input type="file" aria-label="Ouvrir un fichier"></label>';
   function liste() {
-    return `${ecrire() && !C.confirme ? arriveeLe('Depuis quand as-tu ce vélo ?') : ''}
+    return `${ecrire() && !C.confirme ? (perso ? ouvrirFichier : '') + arriveeLe('Depuis quand as-tu ce vélo ?') : ''}
       ${C.urgence.length ? `<h3 class="annee">À prévoir</h3>${C.urgence.map(ligne).join('')}` : ''}
       ${C.fini ? '' : '<h3 class="annee">Toutes les pièces</h3>'}${Object.entries(FAMILLES).map(([f, n]) => { const l = C.liste.filter(p => p.famille === f), ouverte = f === famille; return l.length ? `<section class="famille"><button data-famille="${f}" aria-expanded="${ouverte}"><strong>${n}</strong><small>${l.length}</small>${ico('suite')}</button>${ouverte ? l.map(ligne).join('') : ''}</section>` : ''; }).join('')}`;
   }
@@ -27,20 +31,23 @@
   const fait = (e, avecNom) => { const v = VERBES[e.type](e), t = e.type === 'soin' ? '' : e.texte; return `<div class="etape ${e.type}"><strong>${avecNom && PIECES[e.piece] ? `<button data-piece="${e.piece}">${PIECES[e.piece].nom}</button>` : ''}${esc(avecNom && e.piece ? v.toLowerCase() : v || t)}</strong><small>${quand(e)}${C.manque || C.fini && !C.km ? '' : `, ${nb(C.compteur(e.le))} km au compteur`}</small>${t && v ? `<p>${esc(t)}</p>` : ''}${ecrire() ? `<button class="retirer" data-retirer="${e.id}" aria-label="Retirer cette ligne">${ico('croix')}</button>` : ''}</div>`; };
   function carnet() {
     return `${ecrire() ? `<form data-form="note" class="note-libre"><textarea name="texte" rows="2" placeholder="Une note : révision, bruit bizarre, pression des pneus…" aria-label="Note" required></textarea><div class="actions"><input type="date" name="le" value="${aujourdhui()}" max="${aujourdhui()}" aria-label="Date" required><button class="fort">Noter</button></div></form>` : ''}
-      <div class="journal">${C.journal.map(e => fait(e, true)).join('')}<div class="etape"><strong>Arrivée du vélo</strong><small>${jour(C.depuis)}</small></div></div>${!ecrire() ? '' : saisie === 'depuis' ? arriveeLe('Arrivée du vélo') : '<button class="discret" data-saisie="depuis">Corriger la date d’arrivée</button>'}${C.journal.length ? '' : '<p class="aide" style="margin-top:14px">Pour noter une pièce changée ou un graissage, touche la pièce sur le vélo.</p>'}`;
+      <div class="journal">${C.journal.map(e => fait(e, true)).join('')}<div class="etape"><strong>Arrivée du vélo</strong><small>${jour(C.depuis)}</small></div></div>${!ecrire() ? '' : saisie === 'depuis' ? arriveeLe('Arrivée du vélo') : `<button class="discret" data-saisie="depuis">${perso ? 'Modifier le vélo' : 'Corriger la date d’arrivée'}</button>${perso ? ouvrirFichier : ''}`}${C.journal.length ? '' : '<p class="aide" style="margin-top:14px">Pour noter une pièce changée ou un graissage, touche la pièce sur le vélo.</p>'}`;
   }
-  const manque = () => C.manque ? `<p class="manque">Kilomètres comptés à partir du ${jour(C.manque)}, ta première sortie enregistrée sur ce vélo.</p>` : '';
+  const manque = () => C.manque ? `<p class="manque">Kilomètres comptés à partir du ${jour(C.manque)}, première sortie enregistrée sur ce vélo.</p>` : '';
+  /* À qui est le vélo : rien tant qu'aucun ami n'a envoyé le sien */
+  const cartes = () => { const l = amis.filter(a => a.velo); return l.length ? `<div class="qui" role="group" aria-label="Vélos">${[{ id: 'moi', nom: 'Moi' }, ...l].map(a => `<button data-qui="${esc(a.id)}" aria-pressed="${a.id === qui}">${esc(a.nom)}</button>`).join('')}</div>` : ''; };
+  const vide = () => velo.vierge && !C.confirme && !C.km; // ni vélo ni sortie
   function accueil() {
     const v = actuel(), fin = C.fini && `${esc(v.raison || 'Parti')}<span> le ${jour(v.fin)}, après ${C.age.texte}</span>`;
-    pages.innerHTML = `<div class="tete"><h1>${esc(v.nom || 'Mon vélo')}</h1><p>${fin || `${nb(C.km)} km<span> en ${C.age.texte}</span>`}</p></div>
+    pages.innerHTML = `<div class="tete"><h1>${esc(v.nom || 'Mon vélo')}</h1><p>${fin || (vide() ? '' : `${nb(C.km)} km<span> en ${C.age.texte}</span>`)}</p></div>${cartes()}
       ${C.fini ? `<div class="corps"><p class="bilan">Arrivé le ${jour(C.depuis)}. ${C.km ? nb(C.km) + ' km roulés.' : 'Aucune sortie enregistrée sur ce vélo pour l’instant.'}</p>${liste()}</div>`
-        : `<div class="onglets" role="tablist">${[['pieces', 'Pièces'], ['carnet', 'Carnet']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div><div class="corps">${onglet === 'carnet' ? carnet() : `${C.urgence.length ? '' : '<p class="bilan">Tout est en forme</p>'}${manque()}${liste()}`}</div>`}`;
+        : `<div class="onglets" role="tablist">${[['pieces', 'Pièces'], ['carnet', 'Carnet']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div><div class="corps">${onglet === 'carnet' ? carnet() : `${C.urgence.length || vide() ? '' : '<p class="bilan">Tout est en forme</p>'}${manque()}${liste()}`}</div>`}`;
   }
   function echeance(p) {
     const { km, mois } = p.repere; if (p.ajout) return 'Pas d’échéance : il suffit de le garder chargé.'; if (p.usure === null) return 'Cette pièce n’a pas d’échéance. Surveille le jeu, les fissures et les bruits.';
     const rep = [km && nb(km) + ' km', mois && (mois % 12 ? mois + ' mois' : mois / 12 + (mois > 12 ? ' ans' : ' an'))].filter(Boolean).join(' ou '), depasse = [km && p.kmPose >= km && nb(p.kmPose - km) + ' km', mois && p.age.mois >= mois && (p.age.mois - mois ? p.age.mois - mois + ' mois' : 'peu')].filter(Boolean);
     if (p.usure >= 1) return `On change en moyenne vers ${rep}. Dépassé${depasse.length ? ' de ' + depasse.join(' et ') : ''} : à contrôler.`;
-    return `On change en moyenne vers ${rep}.${!p.quand ? '' : p.quand - Date.now() > 3 * 3156e7 ? ' À ton rythme, tu es tranquille pour plusieurs années.' : ` À ton rythme, ce sera vers ${jour(p.quand, { month: 'long', year: 'numeric' })}.`}`;
+    return `On change en moyenne vers ${rep}.${!p.quand ? '' : p.quand - Date.now() > 3 * 3156e7 ? ' À ce rythme, rien à prévoir avant plusieurs années.' : ` À ce rythme, ce sera vers ${jour(p.quand, { month: 'long', year: 'numeric' })}.`}`;
   }
   function fiche() {
     const p = C.pieces[choisie], poser = p.change || 'Pièce changée';
@@ -53,7 +60,7 @@
       ${p.usure === null ? '' : `<div class="usure"><div class="jauge"><i class="${p.niveau}" style="width:${Math.min(100, p.usure * 100)}%"></i></div><p><b class="${p.niveau}">${NIVEAUX[p.niveau]}</b><span>${nb(Math.min(999, p.usure * 100))} % du repère</span></p></div>`}${C.fini ? '' : `<p class="note">${echeance(p)}</p>`}
       ${p.dernierSoin ? `<p class="note">Dernier entretien il y a ${nb(Math.max(0, C.km - C.compteur(p.dernierSoin.le)))} km : ${esc(p.dernierSoin.texte.toLowerCase())}.</p>` : ''}
       ${ecrire() ? forme || `<div class="actions"><button class="fort" data-saisie="pose">${poser}</button><button data-saisie="soin">Entretien fait</button></div><button class="discret" data-saisie="repere">${p.usure === null ? 'Préciser le modèle' : 'Ajuster le repère ou le modèle'}</button>` : ''}
-      <div class="journal">${p.faits.map(e => fait(e)).join('')}${p.ajout ? '' : `<div class="etape"><strong>${p.origine ? 'Montée d’origine' : 'Pièce d’origine'}</strong><small>${jour(C.depuis)}</small>${p.origine || !PIECES[p.k].modele ? '' : `<p>${PIECES[p.k].modele}</p>`}</div>`}</div></article>`;
+      <div class="journal">${p.faits.map(e => fait(e)).join('')}${p.ajout ? '' : `<div class="etape"><strong>${p.origine ? 'Montée d’origine' : 'Pièce d’origine'}</strong><small>${jour(C.depuis)}</small>${p.origine || C.velo.vierge || !PIECES[p.k].modele ? '' : `<p>${PIECES[p.k].modele}</p>`}</div>`}</div></article>`;
   }
   const dessiner = () => choisie ? fiche() : accueil();
 
@@ -97,8 +104,12 @@
   /* ---- Changer de vélo ---- */
   function garer() { const n = flotte().length; document.body.classList.toggle('ancien', C.fini); document.querySelectorAll('.fleche').forEach(b => { const v = flotte()[(rang + +b.dataset.velo + n) % n]; b.hidden = n < 2; b.title = v.nom; b.setAttribute('aria-label', 'Voir ' + v.nom); }); }
   function changer(sens) {
-    const n = flotte().length; if (n < 2) return; if (choisie) fermer(); rang = (rang + sens + n) % n; onglet = 'pieces'; saisie = null; compter(); if (!C.liste.some(p => p.famille === famille)) famille = null; survolee = null; creerEtiquettes(); garer(); accueil(); pages.scrollTop = 0; if (!S) return;
-    if (C.fini && modes.usure) $('[data-mode=usure]').click(); S.changer(actuel().modele3d, sens); if (modes.usure) S.usure(couleurs()); ranger(S.still);
+    const n = flotte().length; if (n < 2) return; if (choisie) fermer(); rang = (rang + sens + n) % n; amener(sens);
+  }
+  function basculer(q) { if (choisie) fermer(); qui = q; velo = q === 'moi' ? mien : amis.find(a => a.id === q).velo; rang = 0; amener(1); }
+  function amener(sens) {
+    onglet = 'pieces'; saisie = null; compter(); if (!C.liste.some(p => p.famille === famille)) famille = null; survolee = null; creerEtiquettes(); garer(); accueil(); pages.scrollTop = 0; if (!S) return;
+    if (C.fini && modes.usure) $('[data-mode=usure]').click(); S.changer(actuel().modele3d, sens, actuel().sans); if (modes.usure) S.usure(couleurs()); ranger(S.still);
   }
   document.querySelectorAll('.fleche').forEach(b => { b.onclick = () => changer(+b.dataset.velo); });
 
@@ -109,6 +120,7 @@
   let sur = [0, '']; pages.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
     if (q.onglet) { onglet = q.onglet; saisie = null; accueil(); pages.scrollTop = 0; pages.querySelector(`[data-onglet=${onglet}]`).focus({ preventScroll: true }); }
+    else if (q.qui) { if (q.qui !== qui) basculer(q.qui); pages.querySelector(`[data-qui="${CSS.escape(qui)}"]`)?.focus({ preventScroll: true }); }
     else if (q.famille) deplier(q.famille); else if (q.piece) ouvrir(q.piece); else if (q.voisine) ouvrir(CLES[(CLES.indexOf(choisie) + +q.voisine + CLES.length) % CLES.length]);
     else if (q.saisie) { saisie = q.saisie; dessiner(); pages.querySelector('.saisie, .carte-question').scrollIntoView({ block: 'nearest' }); }
     else if (q.retirer) { if (Date.now() - sur[0] > 4000 || sur[1] !== q.retirer) { sur = [Date.now(), q.retirer]; return dire('Touche encore une fois pour retirer cette ligne'); } noter({ retirer: q.retirer }, 'Ligne retirée'); }
@@ -119,15 +131,15 @@
   const montrer = k => { S?.survoler(k); survoler(k); };
   pages.onpointerover = e => { if (e.pointerType === 'mouse') montrer(!choisie && e.target.closest('.piece')?.dataset.piece || null); }; pages.onpointerleave = () => montrer(null);
 
-  /* ---- Noter (seulement en local, avec atelier.py) ---- */
+  /* ---- Noter ---- */
   const api = async (verbe, chemin, corps) => { const r = await fetch('api/' + chemin, { method: verbe, body: corps, headers: { 'X-Atelier': '1' } }), j = await r.json(); if (!r.ok) throw new Error(j.erreur === 'Demande inconnue' ? 'Le serveur tourne encore dans son ancienne version. Arrête-le puis relance « python3 atelier.py »' : j.erreur); return j; };
   async function noter(m, mot) {
-    try { velo = await api('POST', 'velo', JSON.stringify(m)); } catch (e) { return dire(esc(e.message), 7000); }
-    compter(); saisie = null; dessiner(); creerEtiquettes(); if (S) { if (modes.usure) S.usure(couleurs()); ranger(S.calme); } dire(mot, 1800);
+    const avant = velo.modele3d; try { mien = velo = perso ? await Carnets.noterVelo(m, Entretien.vierge()) : await api('POST', 'velo', JSON.stringify(m)); } catch (e) { return dire(esc(e.message), 7000); }
+    compter(); saisie = null; dessiner(); creerEtiquettes(); if (S) { if (velo.modele3d !== avant) S.changer(velo.modele3d, 1, velo.sans); if (modes.usure) S.usure(couleurs()); ranger(S.calme); } dire(mot, 1800);
   }
   pages.onsubmit = e => {
     e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), le = v.le === aujourdhui() ? local() : v.le, k = choisie, quoi = f.dataset.form; // aujourd'hui : l'heure compte, la sortie du matin ne s'ajoute pas à la pièce du soir
-    if (quoi === 'depuis') noter({ depuis: $('#depuis').value }, 'C’est noté');
+    if (quoi === 'depuis') noter({ depuis: $('#depuis').value, ...(perso && { nom: v.nom, modele3d: v.modele3d }) }, 'C’est noté');
     if (quoi === 'note') noter({ ajouter: { le, type: 'note', texte: v.texte } }, 'C’est noté');
     if (quoi === 'soin') noter({ ajouter: { le, type: 'soin', piece: k, texte: v.texte } }, 'Entretien noté');
     if (quoi === 'pose') { // le modèle est écrit dans la ligne du carnet, pour ne pas le perdre au changement suivant ; une pose plus ancienne que l'actuelle complète l'histoire sans toucher à la pièce montée
@@ -137,10 +149,23 @@
     if (quoi === 'repere') noter({ modeles: { [k]: v.modele }, ...(v.km || v.mois ? { reperes: { [k]: { ...(v.km && { km: +v.km }), ...(v.mois && { mois: +v.mois }) } } } : {}) }, 'C’est noté');
   };
 
+  /* ---- Ouvrir un fichier : le même que sur la carte ---- */
+  async function recevoir(f) {
+    const r = await Carnets.recevoir(f, perso, Carnets.demander($('#partage'))); if (!r) return; if (r.propre) return dire('C’est ton propre fichier');
+    if (r.moi) { [miennes, mien] = [await Carnets.miennes(), await Carnets.velo() || Entretien.vierge()]; basculer('moi'); return dire(`<span><b>${esc(velo.nom)}</b>${nb(C.km)} km</span>`); }
+    amis = r.amis; if (r.carte.velo) basculer(r.ami); else { dessiner(); dire(`Pas de vélo dans la carte de ${esc(r.carte.nom)}`); }
+  }
+  const deposer = l => { for (const f of l) recevoir(f).catch(e => dire(esc(e.message), 6500)); };
+  document.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files.length) { deposer(e.target.files); e.target.value = ''; } });
+  for (const ev of ['dragover', 'drop']) addEventListener(ev, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); if (ev === 'drop') deposer(e.dataTransfer.files); });
+
   /* ---- Démarrage ---- */
-  compter(); creerEtiquettes(); garer(); if (C.pieces[location.hash.slice(1)]) { choisie = location.hash.slice(1); Panneau.ouvrir(); document.body.classList.add('zoom'); } dessiner();
-  if (location.protocol.startsWith('http') && ['localhost', '127.0.0.1'].includes(location.hostname)) api('GET', 'atelier').then(r => { atelier = r.atelier; dessiner(); }, () => { });
+  function installer() { compter(); creerEtiquettes(); garer(); if (C.pieces[location.hash.slice(1)]) { choisie = location.hash.slice(1); Panneau.ouvrir(); document.body.classList.add('zoom'); } dessiner(); }
+  if (publie) installer(); const serveur = location.protocol.startsWith('http') && ['localhost', '127.0.0.1'].includes(location.hostname) ? api('GET', 'atelier').then(r => r.atelier, () => false) : Promise.resolve(false);
+  const debut = Promise.all([serveur, Carnets.amis().catch(() => []), publie ? 0 : Carnets.miennes().catch(() => []), publie ? 0 : Carnets.velo().catch(() => null)]).then(([v, a, m, w]) => {
+    atelier = v; amis = a; perso = !v && !publie; if (perso) { miennes = m; mien = velo = w || Entretien.vierge(); } publie ? dessiner() : installer();
+  });
   const marges = () => { const { gauche, bas } = Panneau.place(); return large.matches ? { gauche, haut: 130, bas: 150 } : { gauche, haut: 40, bas }; };
-  const demarrer = () => { try { S = window.scene3d = Scene.creer($('#scene'), actuel().modele3d); S.marges(marges()); S.touche(ouvrir); S.reperes(auRepere); S.quandSurvol(survoler); S.quandCalme(ranger); if (choisie) S.cadrer(choisie); addEventListener('resize', () => { S.marges(marges()); ranger(S.calme); }); Panneau.quand(() => S.marges(marges(), true)); } catch (e) { console.warn('Pas de 3D', e); document.body.classList.add('sans-3d'); } };
-  (document.fonts?.load ? Promise.race([Promise.all([document.fonts.load('700 100px Caveat'), document.fonts.load('800 60px Nunito')]), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve()).then(demarrer, demarrer); // l'enseigne et les logos sont dessinés avec ces polices
+  const demarrer = () => { try { S = window.scene3d = Scene.creer($('#scene'), actuel().modele3d, actuel().sans); S.marges(marges()); S.touche(ouvrir); S.reperes(auRepere); S.quandSurvol(survoler); S.quandCalme(ranger); if (choisie) S.cadrer(choisie); addEventListener('resize', () => { S.marges(marges()); ranger(S.calme); }); Panneau.quand(() => S.marges(marges(), true)); } catch (e) { console.warn('Pas de 3D', e); document.body.classList.add('sans-3d'); } };
+  (document.fonts?.load ? Promise.race([Promise.all([document.fonts.load('700 100px Caveat'), document.fonts.load('800 60px Nunito')]), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve()).catch(() => { }).then(() => debut).then(demarrer); // l'enseigne et les logos sont dessinés avec ces polices
 })();

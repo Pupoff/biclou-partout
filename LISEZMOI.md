@@ -39,7 +39,7 @@ Son altimètre se trompait : leur altitude et leur dénivelé sont calculés d'a
 ## Partager
 
 **Envoyer sa carte :** onglet **Sorties > Partager**. Le bouton crée un petit fichier `carte-….json` à envoyer aux amis.
-Il contient les traces entières, départs compris. C'est aussi la sauvegarde de la carte.
+Il contient les traces entières, départs compris, et le vélo avec son carnet. C'est aussi la sauvegarde des deux pages.
 
 **Ouvrir la carte d'un ami :** même endroit, ou glisser son fichier sur la carte. Des boutons **Moi | Léa | Ensemble** apparaissent alors en haut du panneau.
 Un nouvel envoi remplace l'ancien.
@@ -53,9 +53,10 @@ python3 atelier.py exporter   # prépare publication/, à déposer chez un hébe
 
 Ce site ne contient aucune de mes sorties. Chacun y ajoute les siennes (GPX, FIT, TCX, ou l'archive zip de Garmin, Strava ou Suunto),
 elles restent dans son navigateur. Pour changer d'appareil : **Partager > Créer ma carte à envoyer**, puis ouvrir ce fichier là-bas.
-Pour y mettre les miennes : dans mon atelier, créer ma carte, puis glisser ce fichier sur le site et répondre « C'est la mienne ».
+Pour y mettre les miennes : dans mon atelier, créer ma carte, puis l'ouvrir sur le site (**Atelier > Ouvrir un fichier**, ou en le glissant sur la carte) et répondre « C'est la mienne ».
+Le site ne renvoie rien à mon atelier : je note mes entretiens ici, puis je refais le fichier. Entre deux carnets de vélo, le site garde le plus récent.
 À refaire après de nouvelles sorties : seules les nouvelles s'ajoutent.
-Les photos, la synchro Garmin et la page Atelier n'existent qu'avec `atelier.py`.
+Les photos et la synchro Garmin n'existent qu'avec `atelier.py`.
 
 **Mettre à jour le site en ligne,** après une modification du code (jamais nécessaire pour de nouvelles sorties) :
 

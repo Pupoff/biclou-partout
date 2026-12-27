@@ -61,7 +61,7 @@ const Scene = (() => {
     return { mesh: p, u };
   }
 
-  function creer(boite, nom) {
+  function creer(boite, nom, sans) {
     const canvas = boite.querySelector('canvas'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(27, 1, .1, 30); scene.background = lin('#0b101c'); scene.environment = ambiance(renderer); scene.fog = new T.Fog(lin('#0b101c'), 7, 17);
     const RT = { type: T.HalfFloatType, format: T.RGBAFormat }, image = new T.WebGLMultisampleRenderTarget(4, 4, RT), reflet = new T.WebGLRenderTarget(4, 4, { ...RT, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); image.samples = 4;
@@ -105,13 +105,13 @@ const Scene = (() => {
     /* Couleur d'usure ou mise en avant d'une pièce, en douceur */
     const teinter = pieces => Object.fromEntries(Object.entries(pieces).map(([k, g]) => { const s = new Set(); g.traverse(o => o.material && !Array.isArray(o.material) && o.material.emissive && s.add(o.material)); return [k, { liste: [...s].map(m => [m, m.color.clone(), m.metalness]), t: 0, c: new T.Color(), e: 0, u: 0 }]; }));
     /* Met un vélo sur le plateau ; chacun n'est construit qu'une fois, quand on le demande */
-    const parc = {}; function monter(nom) { if (velo) plateau.remove(velo.racine); if (!parc[nom]) { const v = Velo3D.creer(nom); parc[nom] = { v, t: teinter(v.pieces) }; } velo = parc[nom].v; teintes = parc[nom].t; plateau.add(velo.racine); velo.eclater(vue.eclat); survol = null; renderer.shadowMap.needsUpdate = sale = true; }
-    monter(nom);
+    const parc = {}; function monter(nom, sans = []) { if (velo) plateau.remove(velo.racine); if (!parc[nom]) { const v = Velo3D.creer(nom); parc[nom] = { v, t: teinter(v.pieces) }; } velo = parc[nom].v; teintes = parc[nom].t; plateau.add(velo.racine); for (const k in velo.pieces) velo.pieces[k].visible = !sans.includes(k); velo.eclater(vue.eclat); survol = null; renderer.shadowMap.needsUpdate = sale = true; }
+    monter(nom, sans);
     function teindre(dt) {
       let bouge = false; const f = 1 - Math.exp(-dt * 9);
       for (const [k, t] of Object.entries(teintes)) {
         const u = usure ? 1 : 0, e = k === survol ? .06 : k === choisie && !usure ? .012 : 0; if (Math.abs(t.u - u) < .004 && Math.abs(t.e - e) < .002 && t.u === t.vu && t.e === t.ve) continue; bouge = true;
-        t.u = Math.abs(t.u - u) < .004 ? u : t.u + (u - t.u) * f; t.e = Math.abs(t.e - e) < .002 ? e : t.e + (e - t.e) * f; t.vu = t.u; t.ve = t.e; if (usure) t.c.copy(lin(usure[k]));
+        t.u = Math.abs(t.u - u) < .004 ? u : t.u + (u - t.u) * f; t.e = Math.abs(t.e - e) < .002 ? e : t.e + (e - t.e) * f; t.vu = t.u; t.ve = t.e; if (usure) t.c.copy(lin(usure[k] || '#8b98b0'));
         for (const [m, c, me] of t.liste) { m.color.copy(c).lerp(t.c, t.u * .94); m.metalness = me * (1 - t.u * .8); m.emissive.copy(t.c).multiplyScalar(t.u * .13); m.emissive.r += t.e * .35; m.emissive.g += t.e * .75; m.emissive.b += t.e; }
       }
       return bouge;
@@ -130,7 +130,7 @@ const Scene = (() => {
     let allureBut = 0; renderer.shadowMap.needsUpdate = true;
 
     /* ---- Toucher ---- */
-    const rayon = new T.Raycaster(), viser = (x, y) => { rayon.setFromCamera(new T.Vector2(x / L * 2 - 1, 1 - y / H * 2), cam); const h = rayon.intersectObject(velo.racine, true)[0]; let o = h?.object; while (o && !o.userData.piece) o = o.parent; return o?.userData.piece || null; };
+    const rayon = new T.Raycaster(), viser = (x, y) => { rayon.setFromCamera(new T.Vector2(x / L * 2 - 1, 1 - y / H * 2), cam); const h = rayon.intersectObject(velo.racine, true)[0]; let o = h?.object; while (o && !o.userData.piece) o = o.parent; return o && velo.pieces[o.userData.piece]?.visible ? o.userData.piece : null; };
     let auSurvol = () => { }, repere = () => null; // la pièce dont le point de repère est sous le doigt passe avant ce que touche le rayon
     const doigts = new Map(); let parti = null, ecart = 0, toucher = () => { };
     canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); doigts.set(e.pointerId, [e.offsetX, e.offsetY]); parti = doigts.size === 1 ? [e.offsetX, e.offsetY] : null; vitesse = 0; if (doigts.size === 2) { const [a, b] = [...doigts.values()]; ecart = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
@@ -155,7 +155,7 @@ const Scene = (() => {
         const [p, rot, dist, haut] = velo.vues[k], d = velo.decal(k); Object.assign(but, { x: p[0] + d.x * but.eclat, y: p[1] + d.y * but.eclat, z: p[2] + d.z * but.eclat, rot: proche(rot), dist: dist * 1.500, haut });
       },
       /* Change de vélo dans un tour de plateau ; sens = 1 pour le suivant */
-      changer(nom, sens) { monter(nom); this.cadrer(null); if (!still) { vue.rot = but.rot + sens * 1.7; fin.uniforms.e.value = .1; } },
+      changer(nom, sens, sans) { monter(nom, sans); this.cadrer(null); if (!still) { vue.rot = but.rot + sens * 1.7; fin.uniforms.e.value = .1; } },
       eclater(v) { but.eclat = v ? 1 : 0; this.cadrer(choisie); }, usure(couleurs) { usure = couleurs; for (const t of Object.values(teintes)) t.vu = -1; }, pedaler(v) { allureBut = v ? 700 : 0; }, survoler(k) { survol = k; },
       /* Position à l'écran du point d'une pièce */
       ecran(k) { const p = velo.vues[k][0], d = velo.decal(k), v = versMonde([p[0] + d.x * vue.eclat, p[1] + d.y * vue.eclat, p[2] + d.z * vue.eclat]).project(cam); return [(v.x + 1) / 2 * L, (1 - v.y) / 2 * H]; },
