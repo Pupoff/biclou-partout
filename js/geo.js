@@ -39,5 +39,5 @@ const Geo = (() => {
     return { lon: mix(s.c[g][0], s.c[h][0]), lat: mix(s.c[g][1], s.c[h][1]), alt: s.alt ? mix(s.alt[g], s.alt[h]) : null, i: g, p: mix(s.mcum[g], s.mcum[h]) / s.mlong };
   }
 
-  return { RAD, clamp, lisse, metres, merc, demerc, preparer, a };
+  return { decoder, RAD, clamp, lisse, metres, merc, demerc, preparer, a };
 })();

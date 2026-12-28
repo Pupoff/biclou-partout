@@ -90,7 +90,7 @@ Pour publier quand même mes sorties, en lecture seule : `python3 atelier.py exp
 | `js/entretien.js` | les pièces du vélo, leurs repères d'usure et le calcul des âges |
 | `js/velo3d.js` | les vélos, pièce par pièce, en millimètres ; leurs cotes sont dans `MODELES` |
 | `js/scene.js`, `js/atelier.js` | le décor et la caméra de l'atelier ; son panneau et ses étiquettes |
-| `fond/` | relief, arbres et cols, fabriqués une fois par `outils/fabriquer_fond.py` |
+| `fond/` | relief, arbres, cols, lacs, rivières et grandes routes vus de loin, fabriqués une fois par `outils/fabriquer_fond.py` |
 | `data/demo.js`, `photos/demo-*` | sorties d'exemple, cachées dès la première vraie sortie |
 
 Données : relief Mapterhorn, routes OpenFreeMap / OpenStreetMap, cols OpenStreetMap.

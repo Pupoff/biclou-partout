@@ -9,13 +9,50 @@ const Carte = (() => {
   /* ---- Relief : embarqué pour les vues larges (instantané), Mapterhorn pour le détail ---- */
   const LOCAL = new Set(location.protocol === 'file:' ? [] : window.RELIEF_LOCAL); // un double-clic sur index.html n'a pas le droit de lire ces fichiers
   const mer = c => { const o = new OffscreenCanvas(c, c), g = o.getContext('2d'); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, c, c); return createImageBitmap(o); }; // altitude 0 : en pleine mer, la tuile n'existe pas
+  /* Les carreaux du réseau : six à la fois, le dernier demandé d'abord ; ceux que la vue a quittés attendent qu'elle revienne */
+  const recus = new Map(), demandes = new Map(), provisoires = new Set(); let encours = 0, vueSur = () => true, rafraichir = () => {};
+  const lire = async u => { const r = await fetch(u); if (r.status === 404) return null; if (!r.ok) throw new Error('relief ' + r.status); return r.arrayBuffer(); };
+  const suivant = () => {
+    for (const [t, v] of [...demandes].reverse()) {
+      if (encours >= 6) return; if (v.parti) continue;
+      if (v.libre && !vueSur(t)) { demandes.delete(t); v.non(new Error('hors de la vue')); continue; }
+      v.parti = true; encours++;
+      lire(`https://tiles.mapterhorn.com/${t}.webp`).then(d => { recus.set(t, d); if (recus.size > 250) recus.delete(recus.keys().next().value); v.oui(d); if (provisoires.delete(t)) rafraichir(t); }, v.non).finally(() => { demandes.delete(t); encours--; suivant(); });
+    }
+  };
+  const demander = (t, libre) => { let v = demandes.get(t); if (!v) { v = {}; v.p = new Promise((oui, non) => Object.assign(v, { oui, non })); v.p.catch(() => {}); } else if (!v.parti) demandes.delete(t); v.libre = libre; demandes.set(t, v); suivant(); return v; };
+  /* En attendant un carreau, on agrandit celui, plus grossier, qui est embarqué : la carte n'a jamais de trou */
+  const altitudes = new Map();
+  const grossier = async t => {
+    const [z, x, y] = t.split('/').map(Number); let k = 1; while (k <= 5 && !LOCAL.has(`${z - k}/${x >> k}/${y >> k}`)) k++; if (k > 5) return null;
+    const a = `${z - k}/${x >> k}/${y >> k}`;
+    if (!altitudes.has(a)) { if (altitudes.size > 40) altitudes.delete(altitudes.keys().next().value); altitudes.set(a, lire(`fond/relief/${a}.webp`).then(d => createImageBitmap(new Blob([d]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const g = new OffscreenCanvas(256, 256).getContext('2d'); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536); for (let i = 0; i < 65536; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] - 32768; return h; })); }
+    /* Courbe lisse (spline cubique), d'abord en ligne puis en colonne ; au bord, on prolonge la pente pour que les voisins se raccordent */
+    const h = await altitudes.get(a), N = z > 10 ? 512 : 256, im = new ImageData(N, N), d = im.data, e = 256 / N / 2 ** k, L = 256 / 2 ** k + 4, ox = (x % 2 ** k) * 256 / 2 ** k, oy = (y % 2 ** k) * 256 / 2 ** k;
+    const bord = (f, i) => i < 0 ? f(0) + i * (f(1) - f(0)) : i > 255 ? f(255) + (i - 255) * (f(255) - f(254)) : f(i), rang = new Float32Array(N * L), poids = new Float32Array(N * 4), pied = new Int32Array(N);
+    for (let i = 0; i < N; i++) { const u = (i + .5) * e - .5, u0 = Math.floor(u), f = u - u0, g = 1 - f; pied[i] = u0 - 1; poids.set([g * g * g / 6, (3 * f * f * f - 6 * f * f + 4) / 6, (3 * g * g * g - 6 * g * g + 4) / 6, f * f * f / 6], i * 4); }
+    const ligne = new Float32Array(L); for (let j = 0; j < L; j++) {
+      for (let i = 0; i < L; i++) ligne[i] = bord(q => bord(r => h[r * 256 + q], oy + j - 2), ox + i - 2);
+      for (let i = 0; i < N; i++) { const o = pied[i] + 2, w = i * 4; rang[j * N + i] = ligne[o] * poids[w] + ligne[o + 1] * poids[w + 1] + ligne[o + 2] * poids[w + 2] + ligne[o + 3] * poids[w + 3]; }
+    }
+    for (let j = 0; j < N; j++) {
+      const o = (pied[j] + 2) * N, w = j * 4, a0 = poids[w], a1 = poids[w + 1], a2 = poids[w + 2], a3 = poids[w + 3];
+      for (let i = 0; i < N; i++) { const m = Math.max(0, rang[o + i] * a0 + rang[o + N + i] * a1 + rang[o + 2 * N + i] * a2 + rang[o + 3 * N + i] * a3) + 32768, q = (j * N + i) * 4; d[q] = m >> 8; d[q + 1] = m & 255; d[q + 2] = (m - Math.floor(m)) * 256; d[q + 3] = 255; }
+    }
+    return createImageBitmap(im, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  };
   maplibregl.addProtocol('relief', async ({ url }, ctl) => {
-    const t = url.slice(9), lire = async u => { const r = await fetch(u, { signal: ctl.signal }); if (r.status === 404) return { data: await mer(parseInt(t) > 10 ? 512 : 256) }; if (!r.ok) throw new Error('relief ' + r.status); return { data: await r.arrayBuffer() }; };
-    if (LOCAL.has(t)) try { return await lire(`fond/relief/${t}.webp`); } catch (e) { if (ctl.signal.aborted) throw e; }
-    const d = await lire(`https://tiles.mapterhorn.com/${t}.webp`);
+    const t = url.slice(9), z = parseInt(t); if (LOCAL.has(t)) try { return { data: await lire(`fond/relief/${t}.webp`) }; } catch {}
     /* Jusqu'au zoom 10, tout est en 256 px comme le relief embarqué : deux voisines doivent avoir la même taille */
-    return parseInt(t) > 10 || d.data instanceof ImageBitmap ? d : { data: await createImageBitmap(new Blob([d.data]), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'pixelated', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }) };
+    const fin = async d => ({ data: !d ? await mer(z > 10 ? 512 : 256) : z > 10 ? d.slice(0) : await createImageBitmap(new Blob([d]), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'pixelated', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }) });
+    if (recus.has(t)) return fin(recus.get(t));
+    const v = demander(t); ctl.signal.addEventListener('abort', () => { v.libre = true; }); const vite = await Promise.race([v.p, new Promise(r => setTimeout(r, 250, 'lent'))]); if (vite !== 'lent') return fin(vite);
+    const g = await grossier(t).catch(() => null); if (recus.has(t)) return fin(recus.get(t)); if (!g) return fin(await v.p);
+    v.libre = true; provisoires.add(t); return { data: g };
   });
+
+  /* Le brouillard se calcule ici : il n'attend pas derrière les carreaux qui arrivent du réseau (16 à la fois par défaut) */
+  maplibregl.setMaxParallelImageRequests(64);
 
   /* ---- Brouillard : dessiné à la demande, tuile par tuile, donc net à tous les zooms ---- */
   const T = 256, RAYON = 600;
@@ -35,23 +72,25 @@ const Carte = (() => {
     if (!terres.has(t)) terres.set(t, fetch(`fond/relief/${t}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none' })).then(b => { const c = new OffscreenCanvas(T, T).getContext('2d'); c.drawImage(b, 0, 0); const d = c.getImageData(0, 0, T, T).data, o = new Uint8Array(T * T); for (let i = 0; i < T * T; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] > 32768 ? 1 : 0; return o; }).catch(() => null));
     return terres.get(t);
   };
+  /* Flou rapide (deux moyennes glissantes de rayon r, en ligne puis en colonne) : un bord en pente douce reste lisse même quand un carreau est étiré */
+  const flouter = (a, n, r) => { const l = new Float32Array(n), w = 2 * r + 1; for (const [pas, saut] of [[1, n], [n, 1]]) for (let k = 0; k < n; k++) for (let f = 0; f < 2; f++) { const o = k * saut; let s = 0; for (let i = 0; i < n; i++) l[i] = a[o + i * pas]; for (let i = -r; i < n; i++) { if (i + r < n) s += l[i + r]; if (i - r - 1 >= 0) s -= l[i - r - 1]; if (i >= 0) a[o + i * pas] = s / w; } } };
   let pistes = [], coupe = null, version = 0;
   const URL_BRUME = () => [`brume://{z}/{x}/{y}/${version}`];
   maplibregl.addProtocol('brume', async ({ url }) => {
-    const [z, x, y] = url.slice(8).split('/').map(Number), n = 2 ** z, e = T * n, mpp = 27838000 / (512 * n), R = Math.max(RAYON, 26 * mpp) / mpp * T / 512, X = x / n, Y = y / n, M = R * 1.4 / e;
-    const cv = new OffscreenCanvas(T, T), c = cv.getContext('2d', { willReadFrequently: true });
-    let vu = false; c.beginPath();
+    const [z, x, y] = url.slice(8).split('/').map(Number), n = 2 ** z, e = T * n, mpp = 27838000 / (512 * n), R = Math.max(RAYON, 26 * mpp) / mpp * T / 512, X = x / n, Y = y / n, M = R * 1.6 / e;
+    const l = Math.max(2, Math.round(R * .3)), P = 2 * l, C = T + 2 * P, cv = new OffscreenCanvas(C, C), c = cv.getContext('2d', { willReadFrequently: true });
+    let vu = false; c.translate(P, P); c.beginPath();
     for (const s of pistes) {
       const b = s.mbox; if (b[2] < X - M || b[0] > X + 1 / n + M || b[3] < Y - M || b[1] > Y + 1 / n + M) continue;
       const fin = coupe?.s === s ? coupe.i + 1 : s.c.length; let lx, ly; vu = true;
       for (let i = 0; i < fin; i++) { const px = (s.m[i * 2] - X) * e, py = (s.m[i * 2 + 1] - Y) * e; if (!i) c.moveTo(px, py); else if (i === fin - 1 || Math.abs(px - lx) + Math.abs(py - ly) > 1.5) c.lineTo(px, py); else continue; lx = px; ly = py; }
       if (fin === 1) c.lineTo(lx + .01, ly);
     }
-    if (vu) { c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(255,255,255,.2)'; for (const k of [1.25, 1.1, .95, .8, .65]) { c.lineWidth = 2 * R * k; c.stroke(); } }
-    const im = c.getImageData(0, 0, T, T), d = im.data, sol = z < 8 ? await terre(`${z}/${x}/${y}`) : null;
+    let pas = null; if (vu) { c.lineCap = c.lineJoin = 'round'; c.lineWidth = 1.9 * R; c.stroke(); const q = c.getImageData(0, 0, C, C).data; pas = new Float32Array(C * C); for (let i = 0; i < C * C; i++) pas[i] = q[i * 4 + 3] / 255; flouter(pas, C, l); }
+    const im = new ImageData(T, T), d = im.data, sol = z < 8 ? await terre(`${z}/${x}/${y}`) : null;
     for (let i = 0; i < T * T; i++) {
-      if (sol && !sol[i]) { d[i * 4 + 3] = 0; continue; }
-      const b = bruit[i], a = lisse(.3, .62, 1 - d[i * 4 + 3] / 255 + (b - .5) * .42), t = clamp(.48 + (1 - a) * (b * .75 + .3), 0, 1); // uni au large, cotonneux au bord : les carreaux de zooms différents se raccordent
+      if (sol && !sol[i]) continue;
+      const b = bruit[i], a = pas ? lisse(.3, .62, 1 - pas[((i / T | 0) + P) * C + i % T + P] + (b - .5) * .42) : 1, t = clamp(.48 + (1 - a) * (b * .75 + .3), 0, 1); // uni au large, cotonneux au bord : les carreaux de zooms différents se raccordent
       d[i * 4] = 150 + 92 * t; d[i * 4 + 1] = 176 + 71 * t; d[i * 4 + 2] = 214 + 38 * t; d[i * 4 + 3] = 230 * a;
     }
     return { data: await createImageBitmap(im) };
@@ -76,7 +115,9 @@ const Carte = (() => {
   const style = {
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
-      o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      /* Avant le zoom 10, ces carreaux pèsent 250 Ko pièce pour quelques lacs et routes : « loin », embarqué, les remplace */
+      o: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', minzoom: 10 },
+      loin: { type: 'geojson', data: vide, attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' },
       ...Object.fromEntries(['dem', 'dem2'].map(i => [i, { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], tileSize: 512, encoding: 'terrarium', minzoom: 3, maxzoom: 12, attribution: '<a href="https://mapterhorn.com/attribution">Mapterhorn</a>' }])),
       brume: { type: 'raster', tiles: URL_BRUME(), tileSize: 512, minzoom: 3, maxzoom: 14 },
       france: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: window.CONTOURS.france.map(a => [a]) } } },
@@ -138,6 +179,12 @@ const Carte = (() => {
     ]
   };
 
+  style.layers = style.layers.flatMap(l => l.source !== 'o' ? l : [...(['ecume', 'eau', 'riviere', 'frontieres', 'routes-bord', 'routes', 'villes'].includes(l.id) ? [{ ...Object.fromEntries(Object.entries(l).filter(([k]) => k !== 'source-layer')), id: l.id + '-loin', source: 'loin', maxzoom: 10, filter: ['all', ['==', ['get', 'l'], l['source-layer']], l.filter || true] }] : []), { ...l, minzoom: Math.max(10, l.minzoom) }]);
+  const details = () => {
+    const D = window.DETAILS, ligne = s => { const [a, b] = s.split(' ').map(Geo.decoder); return a.map((v, i) => [v / 2e3, b[i] / 2e3]); }, f = (l, type, coordinates, p) => ({ type: 'Feature', properties: { l, ...p }, geometry: { type, coordinates } });
+    return { type: 'FeatureCollection', features: [...D.eau.map(e => f('water', 'Polygon', e.map(ligne))), ...D.fleuves.map(e => f('waterway', 'LineString', ligne(e[0]), { class: 'river' })), ...D.frontieres.map(e => f('boundary', 'LineString', ligne(e[0]), { admin_level: 2, maritime: 0 })), ...D.routes.map(e => f('transportation', 'LineString', ligne(e[1]), { class: e[0] })), ...D.villes.map(([name, lon, lat, rank]) => f('place', 'Point', [lon, lat], { class: 'city', name, rank }))] };
+  };
+
   /* ---- Images dessinées sur place : pastilles de col, motif de forêt ---- */
   const dessin = (t, f) => { const c = document.createElement('canvas'); c.width = c.height = t; const g = c.getContext('2d'); f(g); return g.getImageData(0, 0, t, t); };
   const pastille = (fond, bord, neige) => dessin(76, g => {
@@ -152,6 +199,11 @@ const Carte = (() => {
   function creer(conteneur, vue) {
     const map = new maplibregl.Map({ container: conteneur, style, ...vue, minZoom: 4, maxZoom: 18, maxBounds: EUROPE, maxPitch: 72, attributionControl: { compact: true }, pixelRatio: Math.min(2, devicePixelRatio || 1), canvasContextAttributes: { antialias: true }, fadeDuration: 200 });
     map.touchZoomRotate.enableRotation();
+    let demande = false; const auLoin = () => { if (demande || map.getZoom() < 6.4 && !map.areTilesLoaded()) return; demande = true; const s = document.createElement('script'); s.src = 'fond/details.js'; s.onload = () => map.getSource('loin').setData(details()); document.head.append(s); };
+    map.on('zoom', auLoin); map.on('idle', auLoin);
+    vueSur = t => { const [z, x, y] = t.split('/').map(Number), n = 2 ** z, b = map.getBounds(), [x0, y0] = Geo.merc(b.getWest(), b.getNorth()), [x1, y1] = Geo.merc(b.getEast(), b.getSouth()); return z <= map.getZoom() + 1.5 && x + 1 > x0 * n && x < x1 * n && y + 1 > y0 * n && y < y1 * n; };
+    let neufs = []; rafraichir = t => { if (!neufs.length) setTimeout(() => { for (const s of ['dem', 'dem2']) map.refreshTiles(s, neufs); neufs = []; }, 120); const [z, x, y] = t.split('/').map(Number); neufs.push({ z, x, y }); };
+    map.on('moveend', () => { for (const t of provisoires) if (!demandes.has(t) && vueSur(t)) demander(t, true); });
     map.addControl({ onAdd() { const a = document.createElement('a'); a.className = 'maplibregl-ctrl github'; a.href = 'https://github.com/Pupoff/biclou-partout'; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Le code sur GitHub'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-github" x="4" y="4" width="16" height="16"/></svg>'; return a; }, onRemove() {} }, 'bottom-right');
     const regler = () => { if (map.terrain) map.terrain.exaggeration = exag(map.getZoom()); };
     map.on('style.load', () => {
@@ -194,7 +246,7 @@ const Carte = (() => {
         poser('cases', [...jeu.vues].map(k => f({ type: 'Polygon', coordinates: Jeu.carre(...Jeu.xy(k)) })));
         poser('carre', jeu.carre.n > 1 ? [f({ type: 'Polygon', coordinates: Jeu.carre(jeu.carre.x, jeu.carre.y, jeu.carre.n) })] : []);
         const bas = LIEUX.filter(([, lon, lat, massif]) => !massif && [...jeu.lieux.keys()].some(i => Geo.metres([lon, lat], [Monuments.LIEUX[i].lon, Monuments.LIEUX[i].lat]) < 25000)).map(l => l[0]);
-        poser('lieux', noms(bas)); map.setLayoutProperty('villes', 'text-offset', ['interpolate', ['linear'], ['zoom'], 7.4, ['case', ['in', ['to-string', nom], ['literal', bas]], ['literal', [0, 2]], ['literal', [0, 0]]], 10, ['literal', [0, 0]]]);
+        poser('lieux', noms(bas)); map.setLayoutProperty('villes-loin', 'text-offset', ['interpolate', ['linear'], ['zoom'], 7.4, ['case', ['in', ['to-string', nom], ['literal', bas]], ['literal', [0, 2]], ['literal', [0, 0]]], 10, ['literal', [0, 0]]]);
       },
       choisir(s) {
         choisie = s; coupe = null; poser('active', s ? [f({ type: 'LineString', coordinates: s.c })] : []);
