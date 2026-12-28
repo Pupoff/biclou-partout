@@ -18,7 +18,9 @@ button:hover,.bouton:hover{background:#d2e6f1}
 #lieux .bouton{background:none;padding:0 20px}#lieux .bouton:hover{background:var(--ciel)}#lieux [aria-current],#lieux [aria-current]:hover{background:var(--encre);color:#fff}
 
 /* Outils de carte */
-#outils{position:fixed;right:16px;top:16px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+/* L'autre vue de la carte, en vignette */
+#vue{position:fixed;left:calc(var(--panneau) + 16px);bottom:18px;z-index:3;width:72px;height:72px;min-height:0;padding:0;border:3px solid #fff;border-radius:18px;overflow:hidden;box-shadow:0 3px 14px rgba(34,48,74,.32)}.pret #vue{transition:left .3s}#vue svg{position:absolute;inset:0;width:100%;height:100%;transition:transform .2s}#vue:hover svg{transform:scale(1.08)}#vue span{position:absolute;left:0;right:0;bottom:0;padding:3px 0 4px;background:rgba(255,255,255,.88);font-size:11px;line-height:1.1;text-align:center}
+@media (max-width:1100px){body:has(#film:not([hidden])) #vue{display:none}}
 .bascule{display:flex;padding:4px;background:var(--papier);border-radius:26px;box-shadow:0 3px 14px rgba(34,48,74,.28)}
 .bascule button{background:none}
 .bascule [aria-pressed=true],.onglets [aria-selected=true]{background:var(--encre);color:#fff}
@@ -26,7 +28,8 @@ button:hover,.bouton:hover{background:#d2e6f1}
 /* Carnet */
 #carnet{position:fixed;left:16px;top:16px;bottom:16px;width:380px;z-index:2;background:var(--papier);border-radius:24px;box-shadow:0 6px 28px rgba(34,48,74,.3);display:flex;flex-direction:column;overflow:hidden}
 #poignee{display:none}
-#replier{position:fixed;left:var(--panneau);top:24px;z-index:2;width:28px;height:52px;padding:0 3px 0 0;border-radius:0 14px 14px 0;background:var(--papier);box-shadow:4px 3px 10px rgba(34,48,74,.2);color:var(--doux)}#replier:hover{background:var(--ciel);color:var(--encre)}
+/* Sous l'arrondi du panneau, et sans ombre du côté où il le touche */
+#replier{position:fixed;left:calc(var(--panneau) - 1px);top:48px;clip-path:inset(-20px -20px -20px 0);outline-offset:-4px;z-index:2;width:28px;height:52px;padding:0 3px 0 0;border-radius:0 14px 14px 0;background:var(--papier);box-shadow:4px 3px 10px rgba(34,48,74,.2);color:var(--doux)}#replier:hover{background:var(--ciel);color:var(--encre)}
 #replier .ico{width:15px;height:15px}.replie #replier .ico{transform:rotate(180deg)}
 .pret #carnet{transition:transform .3s,height .3s}.pret #replier{transition:left .3s,background .15s}
 #pages{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5d3e0 transparent}
@@ -60,7 +63,7 @@ h1{font:700 42px/1 Caveat,cursive}
 .sortie .gains{display:block;color:#8a4a00}
 
 /* La couleur des traces : le bouton est la légende, ses choix s'ouvrent au-dessus */
-#couleurs{position:fixed;left:calc(var(--panneau) + 16px);bottom:18px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}#couleurs>*{pointer-events:auto}.pret #couleurs{transition:left .3s}
+#couleurs{position:fixed;left:calc(var(--panneau) + 100px);bottom:18px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}#couleurs>*{pointer-events:auto}.pret #couleurs{transition:left .3s}
 #legende{min-height:46px;gap:12px;background:var(--papier);box-shadow:0 3px 14px rgba(34,48,74,.28);border-radius:24px;padding:0 14px 0 18px}#legende:hover{background:#f3f8fb}
 #legende b{font-weight:800}#legende span{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--doux);font-variant-numeric:tabular-nums}
 #legende i{width:84px;height:10px;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(34,48,74,.2)}#legende .ico{width:14px;height:14px;color:var(--doux);transform:rotate(-90deg);transition:transform .2s}#legende[aria-expanded=true] .ico{transform:rotate(90deg)}
@@ -139,6 +142,7 @@ h1{font:700 42px/1 Caveat,cursive}
 #encre{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#encre polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .cycliste svg{display:block;width:62px;height:54px;transform-origin:50% 100%;filter:drop-shadow(0 3px 2px rgba(34,48,74,.4))}
 .maplibregl-ctrl-attrib{font:600 12px/1.3 Nunito,system-ui,sans-serif}
+.maplibregl-ctrl-bottom-right{display:flex;align-items:flex-end}.github{order:1;flex:none;width:24px;height:24px;border-radius:12px;background:#fff;color:var(--encre)}.github svg{display:block;width:24px;height:24px}.github:hover{color:var(--orange)}
 
 /* Messages, photos, dépôt */
 #message{position:fixed;left:50%;top:80px;z-index:5;transform:translate(-50%,-24px);opacity:0;pointer-events:none;transition:.35s cubic-bezier(.2,1.4,.4,1);max-width:min(92vw,430px);background:var(--encre);color:#fff;border-radius:22px;padding:11px 20px;text-align:center;display:flex;gap:12px;align-items:center;width:max-content}
@@ -152,8 +156,7 @@ h1{font:700 42px/1 Caveat,cursive}
 #depot{position:fixed;inset:14px;z-index:9;display:grid;place-items:center;background:rgba(255,246,220,.94);border:4px dashed var(--orange);border-radius:26px;font:var(--main);font-size:40px;pointer-events:none}
 
 @media (min-width:761px){.replie #carnet{transform:translateX(-420px)}}
-@media (min-width:761px) and (max-width:900px){#outils{top:80px}}
-@media (min-width:761px) and (max-width:1240px){#couleurs{bottom:58px}} /* au-dessus des mentions de la carte */
+@media (min-width:761px) and (max-width:1240px){#couleurs,#vue{bottom:58px}} /* au-dessus des mentions de la carte */
 @media (max-width:760px){
   :root{--panneau:0px;--bas:44dvh}.replie{--bas:72px}
   #carnet{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--bas);border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom,0)}
@@ -161,8 +164,9 @@ h1{font:700 42px/1 Caveat,cursive}
   #replier{display:none}.replie #pages{overflow:hidden}
   #poignee{display:flex;min-height:28px;touch-action:none;width:100%;background:none;border-radius:0;flex:none}#poignee::before{content:"";width:46px;height:5px;border-radius:3px;background:#c5d3e0}
   .tete{padding:0 20px 10px;display:flex;align-items:baseline;gap:12px;justify-content:space-between}h1{font-size:34px;white-space:nowrap}.tete p{margin:0;font-size:14px;white-space:nowrap}.tete p span{display:none}
-  .barre{padding-top:0}#lieux{left:50vw;top:10px}#outils{right:10px;top:auto;bottom:calc(var(--bas) + 10px)}#outils button{min-height:38px;padding:0 13px;font-size:14px}body:has(#film:not([hidden])) #outils{display:none}
-  #couleurs{left:10px;bottom:calc(var(--bas) + 10px)}#legende{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:6px 12px 6px 14px;font-size:14px;text-align:left;max-width:calc(100vw - 195px)}#legende span{grid-area:2/1/3/3;gap:6px;font-size:12px}#legende i{flex:1;width:auto;min-width:18px;height:7px}
+  .barre{padding-top:0}#lieux{left:50vw;top:10px}#vue{left:10px;bottom:calc(var(--bas) + 10px);width:64px;height:64px;border-radius:16px}#vue span{font-size:10px}
+  #couleurs{left:84px;bottom:calc(var(--bas) + 10px)}#legende{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:6px 12px 6px 14px;font-size:14px;text-align:left;max-width:calc(100vw - 94px)}#legende span{grid-area:2/1/3/3;gap:6px;font-size:12px}#legende i{flex:1;width:auto;min-width:18px;height:7px}
+  .maplibregl-ctrl-bottom-right{bottom:var(--bas)}
   .fiche .chiffres b{font-size:22px}
   .onglets{margin:0 12px}.onglets button{font-size:14px;padding:0 2px}
   #film{left:10px;right:10px;width:auto;transform:none;bottom:calc(var(--bas) + 10px);padding:8px 16px 12px}#film strong{font-size:28px}

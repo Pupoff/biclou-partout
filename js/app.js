@@ -37,8 +37,9 @@
     carte.affichage(a); carte.cols(choisie ? choisie.cols.map(c => c.i) : onglet === 'cols' ? 'tous' : null); carte.conquete(!choisie && onglet === 'conquete');
     jouets?.montrer(carte.enExploration && !a.nuit); /* la nuit, les arbres cacheraient les traces */ fantomes.montrer(a.fantomes ? sorties : null); marqueurs();
   }
-  const changerMode = m => { carte.mode(m); scene(); document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); };
-  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => changerMode(b.dataset.mode));
+  /* La vignette montre l'autre vue : on la touche pour y passer */
+  const vue = $('#vue'), afficherVue = () => { const [k, nom] = carte.enExploration ? ['carte', 'Plan'] : ['exploration', 'Exploration']; vue.dataset.mode = k; vue.title = `Passer à la vue ${nom}`; vue.querySelector('use').setAttribute('href', '#v-' + k); vue.querySelector('span').textContent = nom; };
+  vue.onclick = () => { carte.mode(vue.dataset.mode); scene(); afficherVue(); }; afficherVue();
   const dites = {}; map.on('error', e => { const m = String(e.error?.message || e.error || ''); console.warn(m); const q = m.includes('relief') ? 'Le relief détaillé' : m.includes('openfreemap') ? 'Le fond de carte' : ''; if (q && !dites[q]) { dites[q] = 1; dire(q + ' ne se charge pas, vérifie la connexion'); } });
 
   /* ---- Couleur des traces : un seul bouton posé sur la carte, qui sert aussi de légende ---- */
@@ -135,6 +136,7 @@
     const r = jeu.region;
     return `<div class="bloc">${r ? `<h2>Rhône-Alpes : ${nb(r, r < 10 ? 1 : 0)} %</h2><div class="jauge"><i style="width:${Math.min(100, r)}%"></i></div>` : '<h2>Cases</h2>'}<p class="aide" style="margin:0">Chaque case fait environ 1,7 km de côté. Passe dedans et elle est à toi.</p></div>
       <div class="chiffres"><div><b>${nb(jeu.vues.size)}</b><span>cases</span></div><div><b>${jeu.carre.n} × ${jeu.carre.n}</b><span>plus grand carré</span></div><div><b>${jeu.ouverts}</b><span>coffre${jeu.ouverts > 1 ? 's' : ''} ouvert${jeu.ouverts > 1 ? 's' : ''}</span></div></div>
+      <div class="bloc"><h2>${pl(jeu.lieux.size, 'lieu').replace('lieus', 'lieux')} sur ${Monuments.LIEUX.length}</h2><div class="jauge"><i style="width:${jeu.lieux.size / Monuments.LIEUX.length * 100}%"></i></div><p class="aide" style="margin:0">Passe à moins de ${Monuments.PRES / 1000} km d’un lieu pour le faire apparaître sur la carte.</p></div>
       <div class="bloc"><h2>Coffres de la semaine</h2><p class="aide" style="margin:0 0 10px">Trois nouveaux chaque lundi, posés au bord de ce que tu connais.</p>${jeu.coffres.map((c, i) => `<button class="coffre ${c.ouvert ? 'ouvert' : ''}" data-coffre="${i}">${img('coffre')}<span><b>${esc(c.nom || c.type)}</b>${c.ouvert ? 'Ouvert' : c.nom ? nb(c.ele) + ' m, jamais franchi' : c.type === 'Détour' ? 'Une zone inconnue, un peu plus loin' : 'Juste à côté d’une de tes traces'}</span></button>`).join('')}</div>`;
   }
 
@@ -225,11 +227,11 @@
     film = { l, k: 0, v: 0, joue: true, rythme: l.length / Geo.clamp(l.length * .4, 8, 32) }; hudPlage.max = l.length; hud.hidden = false; $('#carnet').classList.remove('grand'); scene(); planche(1); cadrer(coeur(), { pitch: 40 }, 190);
   }
   function planche(k) {
-    if (film.k !== k) { film.k = k; const e = film.l[k - 1]; carte.jusqua(k, e.s); hudPlage.value = k; hud.querySelector('strong').textContent = jour(e.s.date, { month: 'long', year: 'numeric' }); hud.querySelector('span').textContent = [pl(k, 'sortie'), nb(e.km) + ' km', pl(e.cases, 'case'), e.cols && pl(e.cols, 'col')].filter(Boolean).join(', '); }
+    if (film.k !== k) { film.k = k; const e = film.l[k - 1]; carte.jusqua(k, e.s); jouets?.jusqua(k); hudPlage.value = k; hud.querySelector('strong').textContent = jour(e.s.date, { month: 'long', year: 'numeric' }); hud.querySelector('span').textContent = [pl(k, 'sortie'), nb(e.km) + ' km', pl(e.cases, 'case'), e.cols && pl(e.cols, 'col')].filter(Boolean).join(', '); }
     hudPause.textContent = film.joue ? 'Pause' : k >= film.l.length ? 'Revoir' : 'Continuer';
   }
   function tourner(dt) { film.v += dt * film.rythme; const n = film.l.length, k = Math.min(n, 1 + Math.floor(film.v)); if (film.v >= n) film.joue = false; if (k !== film.k || !film.joue) planche(k); }
-  function finFilm() { if (!film) return; film = null; hud.hidden = true; carte.jusqua(null); scene(); }
+  function finFilm() { if (!film) return; film = null; hud.hidden = true; carte.jusqua(null); jouets?.jusqua(null); scene(); }
   hudPlage.oninput = () => { film.joue = false; film.v = +hudPlage.value - 1; planche(+hudPlage.value); };
   hud.onclick = e => { const q = e.target.closest('button')?.dataset.film; if (q === 'fin') finFilm(); else if (q) { film.joue = !film.joue; if (film.joue && film.k >= film.l.length) film.v = 0; planche(film.v ? film.k : 1); } };
 
@@ -256,9 +258,11 @@
     else ACTIONS[q.action]?.(b);
   };
   const direCol = i => { const c = Jeu.COLS[i], l = sorties.filter(s => s.cols.some(q => q.i === i)), n = l.length, s = jeu.pris.get(i); dire(img('medaille') + `<span><b>${esc(c[0])}</b>${[c[3] && nb(c[3]) + ' m', !n ? 'jamais franchi' : n > 1 ? `franchi ${n} fois depuis le ${jour(s.date, { day: 'numeric', month: 'long', year: 'numeric' })}` : `franchi le ${jour(s.date, { day: 'numeric', month: 'long', year: 'numeric' })}`].filter(Boolean).join(', ')}</span>`, 5000); };
+  const direLieu = l => { const s = jeu.lieux.get(l.i); dire(`<span><b>${esc(l.nom)}</b>Découvert le ${jour(s.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>`, 4000); };
   /* Un col passe devant la trace qui le traverse */
   map.on('click', e => {
     if (!carte.pret) return; const col = map.queryRenderedFeatures(e.point, { layers: ['cols'] })[0]; if (col) return direCol(col.properties.i);
+    const l = !choisie && jouets?.viser(e.point); if (l) return direLieu(l);
     const t = !choisie && map.queryRenderedFeatures(e.point, { layers: ['traces-cible'] })[0]; if (t) ouvrir(sorties[t.properties.i]);
   });
   for (const [ev, c] of [['mouseenter', 'pointer'], ['mouseleave', '']]) for (const l of ['traces-cible', 'cols']) map.on(ev, l, () => map.getCanvas().style.cursor = choisie && l !== 'cols' ? '' : c);
@@ -333,8 +337,8 @@
     if (perso) miennes = await Carnets.miennes(); else { const t = await (await fetch('data/sorties.js', { cache: 'no-store' })).text(); miennes = JSON.parse(t.slice(t.indexOf('=') + 1)); }
     installer(); montrer(); choisie = null;
     const s = sorties.find(s => s.id === id); s ? ouvrir(s, false) : (carte.choisir(null), velo.remove(), dessiner(), scene());
-    const c = jeu.vues.size - (avantJeu?.vues.size || 0), k = jeu.pris.size - (avantJeu?.pris.size || 0), o = jeu.ouverts - (avantJeu?.ouverts || 0);
-    if (c > 0) { fermer(); perso ? cadrer(coeur(), { pitch: 40 }) : voler(VUES.region()); dire(img(o > 0 ? 'coffre' : 'medaille') + `<span><b>Carte mise à jour</b>${['+' + pl(c, 'case'), k > 0 && (k > 1 ? nb(k) + ' nouveaux cols' : '1 nouveau col'), o > 0 && pl(o, 'coffre')].filter(Boolean).join(', ')}</span>`, 6000); } else dire(mot || 'Déjà dans le carnet');
+    const c = jeu.vues.size - (avantJeu?.vues.size || 0), k = jeu.pris.size - (avantJeu?.pris.size || 0), o = jeu.ouverts - (avantJeu?.ouverts || 0), l = jeu.lieux.size - (avantJeu?.lieux.size || 0);
+    if (c > 0) { fermer(); perso ? cadrer(coeur(), { pitch: 40 }) : voler(VUES.region()); dire(img(o > 0 ? 'coffre' : 'medaille') + `<span><b>Carte mise à jour</b>${['+' + pl(c, 'case'), k > 0 && (k > 1 ? nb(k) + ' nouveaux cols' : '1 nouveau col'), l > 0 && (l > 1 ? l + ' nouveaux lieux' : '1 nouveau lieu'), o > 0 && pl(o, 'coffre')].filter(Boolean).join(', ')}</span>`, 6000); } else dire(mot || 'Déjà dans le carnet');
   }
 
   /* ---- Démarrage ---- */
@@ -342,9 +346,9 @@
     const p = personnes(), l = qui === 'tous' ? p : p.filter(p => p.id === qui), vus = new Set(); demo = !l.length;
     sorties = demo ? (window.DEMO || []).map(Geo.preparer) : l.flatMap(p => p.sorties.filter(s => !vus.has(s.id) && vus.add(s.id)).map(s => ({ ...Geo.preparer(s), nomQui: p.nom, teinte: p.rang ? teinte(p.rang) : '' }))); if (qui === 'tous') sorties.sort((a, b) => a.date < b.date ? 1 : -1); [...sorties].sort((a, b) => a.date < b.date ? -1 : 1).forEach((s, i) => s.o = i);
     for (const s of sorties) { let m = 0; s.loin = s.c[0]; for (const q of s.c) { const e = Geo.metres(s.c[0], q); if (e > m) { m = e; s.loin = q; } } }
-    jeu = Jeu.calculer(sorties);
+    jeu = Jeu.calculer(sorties); jeu.lieux = Monuments.reveilles([...sorties].sort((a, b) => a.o - b.o));
   }
-  const montrer = () => { carte.sorties(sorties, jeu); jouets?.sorties(sorties); };
+  const montrer = () => { carte.sorties(sorties, jeu); jouets?.sorties(sorties, jeu.lieux); };
   const local = location.protocol.startsWith('http') && ['localhost', '127.0.0.1'].includes(location.hostname);
   installer(); if (publie) dessiner();
   const reponse = local ? api('GET', 'atelier').then(r => r.atelier, () => false) : Promise.resolve(false);
@@ -352,7 +356,7 @@
     atelier = v; perso = !v && !publie; amis = a; if (perso && m.length) { miennes = m; installer(); } dessiner();
   });
   map.once('style.load', async () => {
-    try { jouets = Jouets.creer(carte); } catch (e) { console.warn('Pas de jouets 3D', e); }
+    try { jouets = Jouets.creer(carte, () => VUES.france().zoom); } catch (e) { console.warn('Pas de jouets 3D', e); }
     await debut; montrer();
     const s = sorties.find(s => '#' + s.id === location.hash); if (s) ouvrir(s); else { dessiner(); scene(); }
     requestAnimationFrame(image);

@@ -1,10 +1,10 @@
 # Biclou partout
 
-*Plat nulle part.*
+*Bagnoles nulle part.*
 
 **Ouvrir la carte : https://pupoff.github.io/biclou-partout/**
 
-Une carte de France en relief où chaque sortie dissipe un peu de brouillard. Elle compte les cols franchis, les cases explorées et les records.
+Une carte de France en relief où chaque sortie dissipe un peu de brouillard. Elle compte les cols franchis, les cases explorées, les lieux découverts et les records.
 
 ## Ajouter ses sorties
 

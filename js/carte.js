@@ -51,8 +51,8 @@ const Carte = (() => {
     const im = c.getImageData(0, 0, T, T), d = im.data, sol = z < 8 ? await terre(`${z}/${x}/${y}`) : null;
     for (let i = 0; i < T * T; i++) {
       if (sol && !sol[i]) { d[i * 4 + 3] = 0; continue; }
-      const b = bruit[i], a = lisse(.3, .62, 1 - d[i * 4 + 3] / 255 + (b - .5) * .42), t = clamp(b * .75 + (1 - a) * .9, 0, 1);
-      d[i * 4] = 150 + 92 * t; d[i * 4 + 1] = 176 + 71 * t; d[i * 4 + 2] = 214 + 38 * t; d[i * 4 + 3] = 255 * a * (.8 + .2 * b);
+      const b = bruit[i], a = lisse(.3, .62, 1 - d[i * 4 + 3] / 255 + (b - .5) * .42), t = clamp(.48 + (1 - a) * (b * .75 + .3), 0, 1); // uni au large, cotonneux au bord : les carreaux de zooms différents se raccordent
+      d[i * 4] = 150 + 92 * t; d[i * 4 + 1] = 176 + 71 * t; d[i * 4 + 2] = 214 + 38 * t; d[i * 4 + 3] = 230 * a;
     }
     return { data: await createImageBitmap(im) };
   });
@@ -63,7 +63,9 @@ const Carte = (() => {
   const police = g => ['Noto Sans ' + (g ? 'Bold' : 'Regular')], halo = { 'text-color': '#22304a', 'text-halo-color': '#fff', 'text-halo-width': 1.8 };
   const EAU = '#35b1ea', ORANGE = '#f0541e', vide = { type: 'FeatureCollection', features: [] };
   const RELIEF = [-10, EAU, 0, EAU, .7, '#ffe9a8', 10, '#94dd66', 180, '#79cf5b', 420, '#a9d65e', 700, '#d9b77a', 1100, '#cd946d', 1600, '#a58fdd', 2100, '#c9bdf0', 2600, '#ffffff', 4900, '#ffffff'];
-  const LIEUX = [['Paris', 2.35, 48.86], ['Lyon', 4.84, 45.76], ['Marseille', 5.38, 43.3], ['Bordeaux', -.58, 44.84], ['Nantes', -1.55, 47.22], ['Strasbourg', 7.75, 48.57], ['Lille', 3.06, 50.63], ['Toulouse', 1.44, 43.6], ['Brest', -4.49, 48.39], ['Nice', 7.26, 43.7], ['Grenoble', 5.72, 45.19], ['Dijon', 5.04, 47.32], ['Clermont-Ferrand', 3.09, 45.78], ['Genève', 6.14, 46.2], ['Turin', 7.68, 45.07], ['Barcelone', 2.17, 41.39], ['Londres', -.13, 51.5], ['Bruxelles', 4.35, 50.85], ['Alpes', 6.9, 44.75, 1], ['Pyrénées', .4, 42.7, 1], ['Massif central', 2.9, 44.9, 1], ['Jura', 6.1, 46.85, 1], ['Vosges', 7.0, 48.1, 1]];
+  const sousLeLieu = e => ['case', ['get', 'bas'], ['literal', [0, e]], ['literal', [0, 0]]]; // le nom d'une ville descend sous son monument, une fois celui-ci découvert
+  const LIEUX = [['Paris', 2.35, 48.86], ['Lyon', 4.84, 45.76], ['Marseille', 5.38, 43.3], ['Bordeaux', -.58, 44.84], ['Nantes', -1.55, 47.22], ['Strasbourg', 7.75, 48.57], ['Lille', 3.06, 50.63], ['Toulouse', 1.44, 43.6], ['Brest', -4.49, 48.39], ['Nice', 7.26, 43.7], ['Grenoble', 5.72, 45.19], ['Dijon', 5.04, 47.32], ['Clermont-Ferrand', 3.09, 45.78], ['Annecy', 6.13, 45.9], ['Besançon', 6.03, 47.24], ['Turin', 7.68, 45.07], ['Barcelone', 2.17, 41.39], ['Londres', -.13, 51.5], ['Bruxelles', 4.35, 50.85], ['Alpes', 6.9, 44.75, 1], ['Pyrénées', .4, 42.7, 1], ['Massif central', 2.9, 44.9, 1], ['Jura', 6, 46.58, 1], ['Vosges', 7.0, 48.1, 1]];
+  const noms = bas => LIEUX.map(([nom, lon, lat, massif]) => ({ type: 'Feature', properties: { nom, massif: !!massif, bas: bas.includes(nom) }, geometry: { type: 'Point', coordinates: [lon, lat] } }));
   const v = (id, type, sl, extra) => ({ id, type, source: 'o', 'source-layer': sl, ...extra });
   const COLS_TOUS = ['any', ['get', 'pris'], ['>=', ['zoom'], 7.6]];
   const JOUR = { 'sky-color': '#7cc9ee', 'horizon-color': '#e8f6fd', 'fog-color': '#dff1fa', 'fog-ground-blend': .8, 'horizon-fog-blend': .6, 'sky-horizon-blend': .8 }, NUIT = { ...JOUR, 'sky-color': '#0a1124', 'horizon-color': '#26365f', 'fog-color': '#16203f' };
@@ -79,7 +81,7 @@ const Carte = (() => {
       brume: { type: 'raster', tiles: URL_BRUME(), tileSize: 512, minzoom: 3, maxzoom: 14 },
       france: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: window.CONTOURS.france.map(a => [a]) } } },
       dehors: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-40, 20], [50, 20], [50, 70], [-40, 70], [-40, 20]], ...window.CONTOURS.france] } } },
-      lieux: { type: 'geojson', data: { type: 'FeatureCollection', features: LIEUX.map(([nom, lon, lat, massif]) => ({ type: 'Feature', properties: { nom, massif: !!massif }, geometry: { type: 'Point', coordinates: [lon, lat] } })) } },
+      lieux: { type: 'geojson', data: { type: 'FeatureCollection', features: noms([]) } },
       region: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: window.CONTOURS.rhoneAlpes } } },
       cases: { type: 'geojson', data: vide }, carre: { type: 'geojson', data: vide }, traces: { type: 'geojson', data: vide },  morceaux: { type: 'geojson', data: vide }, 'morceaux-loin': { type: 'geojson', data: vide },
       active: { type: 'geojson', data: vide, lineMetrics: true }, cols: { type: 'geojson', data: vide }
@@ -131,7 +133,7 @@ const Carte = (() => {
       v('sommets', 'symbol', 'mountain_peak', { minzoom: 9.5, filter: ['all', ['!', cls('saddle')], ['has', 'name']], layout: { 'text-field': ['concat', '▲ ', nom, ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['round', ['to-number', ['get', 'ele'], 0]]], ' m'], '']], 'text-font': police(1), 'text-size': 12 }, paint: { 'text-color': '#54427f', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } }),
       v('villages', 'symbol', 'place', { minzoom: 9.5, filter: cls('town', 'village', 'suburb'), layout: { 'text-field': nom, 'text-font': police(), 'text-size': 13, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }, paint: halo }),
       { id: 'cols', type: 'symbol', source: 'cols', minzoom: 4, filter: COLS_TOUS, layout: { visibility: 'none', 'icon-image': ['case', ['get', 'pris'], 'col-pris', 'col-libre'], 'icon-size': z(5, .55, 9, .75, 13, 1), 'icon-allow-overlap': ['step', ['zoom'], false, 12.5, true], 'symbol-sort-key': ['+', ['case', ['get', 'pris'], 0, 10000], ['-', 3000, ['get', 'ele']]], 'text-field': ['step', ['zoom'], '', 9.4, ['concat', ['get', 'nom'], ['case', ['>', ['get', 'ele'], 0], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], '']]], 'text-font': police(1), 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.2], 'text-optional': true }, paint: { 'text-color': ['case', ['get', 'pris'], '#a34a00', '#5a6a86'], 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
-      { id: 'lieux', type: 'symbol', source: 'lieux', maxzoom: 7.4, layout: { 'text-field': ['get', 'nom'], 'text-font': police(1), 'text-size': ['case', ['get', 'massif'], 15, 13], 'text-letter-spacing': ['case', ['get', 'massif'], .16, 0], 'text-padding': 6 }, paint: { 'text-color': ['case', ['get', 'massif'], '#54427f', '#22304a'], 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
+      { id: 'lieux', type: 'symbol', source: 'lieux', maxzoom: 7.4, layout: { 'text-field': ['get', 'nom'], 'text-font': police(1), 'text-size': ['case', ['get', 'massif'], 15, 13], 'text-letter-spacing': ['case', ['get', 'massif'], .16, 0], 'text-anchor': ['case', ['get', 'bas'], 'top', 'center'], 'text-offset': ['interpolate', ['linear'], ['zoom'], 5, sousLeLieu(.7), 7.4, sousLeLieu(1.6)], 'text-padding': 6 }, paint: { 'text-color': ['case', ['get', 'massif'], '#54427f', '#22304a'], 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
       v('villes', 'symbol', 'place', { minzoom: 7.4, maxzoom: 14, filter: cls('city'), layout: { 'text-field': nom, 'text-font': police(1), 'text-size': z(5, 13, 11, 20), 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }, paint: halo })
     ]
   };
@@ -150,6 +152,7 @@ const Carte = (() => {
   function creer(conteneur, vue) {
     const map = new maplibregl.Map({ container: conteneur, style, ...vue, minZoom: 4, maxZoom: 18, maxBounds: EUROPE, maxPitch: 72, attributionControl: { compact: true }, pixelRatio: Math.min(2, devicePixelRatio || 1), canvasContextAttributes: { antialias: true }, fadeDuration: 200 });
     map.touchZoomRotate.enableRotation();
+    map.addControl({ onAdd() { const a = document.createElement('a'); a.className = 'maplibregl-ctrl github'; a.href = 'https://github.com/Pupoff/biclou-partout'; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Le code sur GitHub'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-github" x="4" y="4" width="16" height="16"/></svg>'; return a; }, onRemove() {} }, 'bottom-right');
     const regler = () => { if (map.terrain) map.terrain.exaggeration = exag(map.getZoom()); };
     map.on('style.load', () => {
       map.addImage('col-pris', pastille('#ffc928', '#b8560b', '#fff'), { pixelRatio: 2 }); map.addImage('col-libre', pastille('#d5dfec', '#93a4bf', '#f3f7fc'), { pixelRatio: 2 }); map.addImage('foret', foret(), { pixelRatio: 2 });
@@ -190,6 +193,8 @@ const Carte = (() => {
         poser('cols', Jeu.COLS.map((c, i) => f({ type: 'Point', coordinates: [c[1], c[2]] }, { i, nom: c[0], ele: c[3], pris: jeu.pris.has(i) })));
         poser('cases', [...jeu.vues].map(k => f({ type: 'Polygon', coordinates: Jeu.carre(...Jeu.xy(k)) })));
         poser('carre', jeu.carre.n > 1 ? [f({ type: 'Polygon', coordinates: Jeu.carre(jeu.carre.x, jeu.carre.y, jeu.carre.n) })] : []);
+        const bas = LIEUX.filter(([, lon, lat, massif]) => !massif && [...jeu.lieux.keys()].some(i => Geo.metres([lon, lat], [Monuments.LIEUX[i].lon, Monuments.LIEUX[i].lat]) < 25000)).map(l => l[0]);
+        poser('lieux', noms(bas)); map.setLayoutProperty('villes', 'text-offset', ['interpolate', ['linear'], ['zoom'], 7.4, ['case', ['in', ['to-string', nom], ['literal', bas]], ['literal', [0, 2]], ['literal', [0, 0]]], 10, ['literal', [0, 0]]]);
       },
       choisir(s) {
         choisie = s; coupe = null; poser('active', s ? [f({ type: 'LineString', coordinates: s.c })] : []);

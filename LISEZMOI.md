@@ -12,7 +12,8 @@ Bouton **Garmin** : récupère les nouvelles sorties. Pour le reste, glisser des
 Une photo trouve sa place par sa position GPS, sinon par son heure ; déposée sur une sortie ouverte, elle y reste.
 
 Chaque onglet a sa carte : **Accueil** colore les traces (bouton en bas de la carte : chaleur, date, altitude, pente, fantômes) et les rejoue dans l'ordre,
-**Sorties** pose les bulles, **Cols** les cols, **Conquête** les cases et les coffres.
+**Sorties** pose les bulles, **Cols** les cols, **Conquête** les cases, les lieux et les coffres.
+La vignette en bas à gauche passe de l'exploration au plan. Les lieux à découvrir, tous des bâtiments ou des ouvrages, sont absents de la carte : une sortie à moins de 10 km les fait apparaître.
 
 ## L'atelier
 
@@ -78,7 +79,8 @@ Pour publier quand même mes sorties, en lecture seule : `python3 atelier.py exp
 |---|---|
 | `data/sorties.js`, `data/velo.js`, `photos/`, `brut/` | mes données (à sauvegarder) |
 | `js/carte.js` | le style, le relief continu et le brouillard |
-| `js/jouets.js` | arbres, monuments, nuages |
+| `js/jouets.js` | arbres, bateaux, nuages, et les lieux qui sortent de terre une fois découverts |
+| `js/monuments.js` | les lieux à découvrir, de l’architecture uniquement ; en ajouter un = une ligne dans `LIEUX` |
 | `js/jeu.js` | cases, cols, coffres : tout est recalculé à partir des sorties |
 | `js/vues.js` | les affichages de l'accueil ; en ajouter un = une entrée dans `TOUS` |
 | `js/app.js` | le carnet, les onglets, les marqueurs, la relecture et le film |
