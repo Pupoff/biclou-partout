@@ -93,15 +93,17 @@
   /* ---- Carnet ---- */
   const dessiner = () => { choisie ? pageSortie() : pageAccueil(); };
   const personnes = () => [...(miennes.length ? [{ id: 'moi', nom: 'Moi', rang: 0, sorties: miennes }] : []), ...amis], point = p => `<i class="point" style="background:${teinte(p.rang)}"></i>`;
-  /* À qui est la carte affichée ; rien tant qu'aucun ami n'a envoyé la sienne */
-  const cartes = () => { if (!amis.length) return ''; const l = personnes(); return `<div class="qui" role="group" aria-label="Cartes">${(miennes.length ? l : [{ id: 'moi', nom: 'Moi', rang: 0 }, ...l]).map(p => `<button data-qui="${esc(p.id)}" aria-pressed="${p.id === qui}">${point(p)}${esc(p.nom)}</button>`).join('')}${l.length > 1 ? `<button data-qui="tous" aria-pressed="${qui === 'tous'}">Ensemble</button>` : ''}${atelier || perso ? fichiers('', '', ico('plus'), 'ami', 'Ajouter la carte d’un ami') : ''}</div>`; };
+  /* À qui est la carte affichée, et de quoi ajouter quelqu'un ; rien tant qu'il n'y a que la démonstration */
+  const cartes = () => { if (!amis.length && (!miennes.length || !(atelier || perso))) return ''; const l = personnes(); return `<div class="qui" role="group" aria-label="Cartes">${(miennes.length ? l : [{ id: 'moi', nom: 'Moi', rang: 0 }, ...l]).map(p => `<button data-qui="${esc(p.id)}" aria-pressed="${p.id === qui}">${point(p)}${esc(p.nom)}</button>`).join('')}${l.length > 1 ? `<button data-qui="tous" aria-pressed="${qui === 'tous'}">Ensemble</button>` : ''}${atelier || perso ? fichiers(amis.length ? '' : 'Carte d’un ami', amis.length ? 'seul' : '', ico('plus'), 'ami', 'Ajouter la carte d’un ami') : ''}</div>`; };
   function pageAccueil() {
     pages.innerHTML = `<div class="tete"><h1>${qui === 'moi' ? 'Mes sorties' : qui === 'tous' ? 'Ensemble' : esc(amis.find(a => a.id === qui)?.nom)}</h1><p>${demo ? 'Sorties de démonstration' : `${pl(sorties.length, 'sortie')}, ${nb(jeu.km)} km<span>, ${nb(jeu.dplus)} m D+</span>`}</p></div>${cartes()}
       <div class="onglets" role="tablist">${[['accueil', 'Accueil'], ['sorties', 'Sorties'], ['cols', 'Cols'], ['conquete', 'Conquête']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div>
       <div class="corps">${{ accueil, sorties: listeSorties, cols: listeCols, conquete: conquete }[onglet]()}</div>`;
   }
   const fichiers = (mot, classe = '', plus = '', aqui = '', dit = mot) => `<label class="bouton fichier ${classe}"${mot ? '' : ` title="${dit}"`}>${plus}${mot}<input type="file" multiple data-aqui="${aqui}" aria-label="${dit}"></label>`; // sans filtre : les téléphones grisent les .gpx et les .fit
-  const outils = cible => perso ? cible || qui !== 'moi' ? '' : `<div class="actions">${fichiers(demo ? 'Mes sorties' : 'Ajouter', demo ? 'fort' : '', ico('plus'), demo ? 'moi' : '')}${!demo ? '<button data-action="partager">Partager</button>' : amis.length ? '' : fichiers('Carte d’un ami', '', '', 'ami')}</div>${demo ? '<p class="aide">GPX, FIT, zip de Garmin, Strava ou Suunto, ou ta carte. Tout reste dans ce navigateur.</p>' : ''}`
+  const mesSorties = () => fichiers('Mes sorties', 'fort', ico('plus'), 'moi');
+  const commencer = () => `<section class="commencer"><h2>Pour commencer</h2><p>Ouvre tes traces (GPX, FIT, zip de Garmin, Strava ou Suunto) ou la carte d’un ami, tout reste dans ce navigateur.</p><div class="actions">${mesSorties()}${fichiers('Carte d’un ami', '', '', 'ami')}</div></section>`;
+  const outils = cible => perso ? cible || qui !== 'moi' ? '' : !demo ? `<div class="actions">${fichiers('Ajouter', '', ico('plus'))}<button data-action="partager">Partager</button></div>` : amis.length ? `<div class="actions">${mesSorties()}</div>` : commencer()
     : atelier && qui === 'moi' ? `<div class="actions">${cible ? '' : `<button class="fort" data-action="garmin">${ico('synchro')}Garmin</button>`}<label class="bouton fichier">${ico('plus')}${cible ? 'Ajouter des photos' : 'GPX, photos'}<input type="file" multiple accept="${cible ? '' : '.gpx,.json,'}image/*,.heic" aria-label="Ajouter des fichiers"></label>${cible || demo ? '' : '<button data-action="partager">Partager</button>'}</div>` : '';
   const ligneSortie = (s, g, o) => `<button class="sortie" data-sortie="${esc(s.id)}">${vignette(s)}<span><strong>${esc(s.nom)}</strong><small>${qui === 'tous' ? esc(s.nomQui) + ', ' : ''}${jour(s.date, o)}, ${nb(s.km)} km, ${nb(s.dplus)} m D+</small>${g ? `<small class="gains">${g}</small>` : ''}</span></button>`;
   function accueil() {
@@ -298,7 +300,7 @@
     const r = await Carnets.reglages();
     dialogue.innerHTML = `<div class="barre"><h2>Partager</h2><button class="rond" data-fin aria-label="Fermer">${ico('croix')}</button></div>
       <label class="champ">Ton prénom<input type="text" required pattern=".*\\S.*" maxlength="24" autocomplete="given-name" value="${esc(r.nom)}"></label>
-      <button class="fort large" data-envoi>Créer ma carte à envoyer</button>${amis.length ? '' : fichiers('Carte d’un ami', 'large', '', 'ami')}`;
+      <button class="fort large" data-envoi>Créer ma carte à envoyer</button>`;
     const nom = dialogue.querySelector('input[type=text]'); nom.onchange = () => Carnets.reglages({ nom: nom.value.trim() });
     if (!dialogue.open) dialogue.showModal();
   }
