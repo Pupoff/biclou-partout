@@ -358,12 +358,19 @@ def noter_velo(m):
             velo["depuis"] = jour(m["depuis"])[:10]
         if "ajouter" in m:
             a = m["ajouter"]
-            if a.get("type") not in ("pose", "soin", "note"):
+            if a.get("type") not in ("pose", "soin", "note", "compteur"):
                 raise Souci("Intervention inconnue")
             e = {"id": uuid.uuid4().hex[:10], "le": jour(a.get("le")), "type": a["type"], "texte": str(a.get("texte") or "").strip()[:500]}
-            if a.get("piece"):
+            if a["type"] == "compteur":
+                try:
+                    e["km"] = round(float(a.get("km")), 1)
+                except (TypeError, ValueError):
+                    raise Souci("Ce kilométrage est illisible")
+                if not 0 < e["km"] <= 200000:
+                    raise Souci("Ce kilométrage est illisible")
+            elif a.get("piece"):
                 e["piece"] = piece(a["piece"])
-            if a["type"] != "note" and "piece" not in e or a["type"] == "note" and not e["texte"]:
+            if a["type"] in ("pose", "soin") and "piece" not in e or a["type"] == "note" and not e["texte"]:
                 raise Souci("Il manque quelque chose dans cette note")
             velo["journal"].append(e)
         if "retirer" in m:

@@ -35,7 +35,7 @@ button:hover,.bouton:hover{background:#d2e6f1}
 #pages{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5d3e0 transparent}
 .tete{padding:18px 20px 10px}
 h1{font:700 42px/1 Caveat,cursive}
-.tete p{color:var(--doux);margin-top:4px}
+.tete p{color:var(--doux);margin-top:4px}.tete p b{display:block;font-weight:inherit}.tete p button{display:inline;min-height:0;padding:0;background:none;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}.tete p button:hover{color:var(--encre)}
 .onglets{display:flex;gap:4px;margin:0 16px;padding:4px;background:var(--ciel);border-radius:26px;position:sticky;top:0;z-index:2;box-shadow:0 0 0 8px var(--papier)}
 .onglets button{flex:1;padding:0 6px;background:none}
 .corps{padding:16px 16px 20px}

@@ -36,7 +36,19 @@ const Entretien = (() => {
   function creer(velo, sorties, maintenant = new Date()) {
     velo = { depuis: null, journal: [], modeles: {}, reperes: {}, ...velo }; const fini = !!velo.fin; if (fini) { maintenant = date(velo.fin); sorties = sorties.filter(s => s.date.slice(0, 10) <= velo.fin); } sorties = [...sorties].sort((a, b) => a.date < b.date ? -1 : 1);
     const depuis = velo.depuis || sorties[0]?.date.slice(0, 10) || maintenant.toISOString().slice(0, 10), journal = [...velo.journal].sort((a, b) => a.le < b.le ? 1 : a.le > b.le ? -1 : 0);
-    const kmEntre = (a, b = '9') => sorties.reduce((t, s) => s.date >= a && s.date < b ? t + s.km : t, 0);
+    const traces = (a, b = '9') => sorties.reduce((t, s) => s.date >= a && s.date < b ? t + s.km : t, 0);
+    /* Les relevés du compteur : entre deux relevés, ce que les sorties n'expliquent pas (trajets sans GPS) est réparti jour par jour, et chaque pièce en prend sa part.
+       Après le dernier, on ajoute les sorties. Un relevé est un total, pas un ajout : une sortie importée en retard ne compte donc jamais deux fois. */
+    const releves = [], tranches = []; let vu = { le: depuis, km: 0 };
+    for (const r of journal.filter(e => e.type === 'compteur' && e.km > 0).reverse()) {
+      if (r.le <= vu.le || r.km < vu.km) continue; const a = vu.le, km = r.km - vu.km, connu = traces(a, r.le), plus = Math.max(0, km - connu), ta = +date(a), tb = +date(r.le);
+      tranches.push({ a, b: r.le, ta, tb, taux: plus / (tb - ta), part: connu > km ? km / connu : 1 }); releves.push({ ...r, plus }); vu = r;
+    }
+    const pese = sorties.map(s => ({ date: s.date, km: s.km * (tranches.find(t => s.date >= t.a && s.date < t.b)?.part ?? 1) }));
+    const kmEntre = (a, b = '9') => {
+      const ta = +date(a), tb = b === '9' ? Infinity : +date(b);
+      return pese.reduce((t, s) => s.date >= a && s.date < b ? t + s.km : t, 0) + tranches.reduce((t, x) => t + x.taux * Math.max(0, Math.min(tb, x.tb) - Math.max(ta, x.ta)), 0);
+    };
     const duree = (a, b = maintenant) => {
       const x = date(a), j = Math.max(0, Math.floor((b - x) / JOUR)); let m = (b.getFullYear() - x.getFullYear()) * 12 + b.getMonth() - x.getMonth() - (b.getDate() < x.getDate() ? 1 : 0); m = Math.max(0, m);
       return { jours: j, mois: m, texte: j < 1 ? 'neuf' : j < 45 && m < 2 ? pl(j, 'jour') : m < 12 ? pl(m, 'mois') : pl(Math.floor(m / 12), 'an') + (m % 12 ? ' ' + pl(m % 12, 'mois') : '') };
@@ -52,13 +64,15 @@ const Entretien = (() => {
     }
     const pieces = Object.fromEntries(Object.keys(PIECES).filter(k => !velo.sans?.includes(k)).map(k => [k, etat(k)])), liste = Object.values(pieces), urgence = liste.filter(p => p.usure >= .75).sort((a, b) => b.usure - a.usure);
     /* Si les premières sorties enregistrées arrivent bien après le vélo, il manque des kilomètres */
-    const debut = sorties.find(s => s.date >= depuis)?.date.slice(0, 10), manque = debut && date(debut) - date(depuis) > 45 * JOUR ? debut : null;
-    return { velo, depuis, fini, manque, confirme: !!velo.depuis, journal, pieces, liste, urgence, age: duree(depuis), km: kmEntre(depuis), compteur: le => Math.round(kmEntre(depuis, le)) /* sans heure, la journée compte pour la pièce neuve */, aChanger: urgence.filter(p => p.niveau === 'changer'), aSurveiller: urgence.filter(p => p.niveau === 'surveiller') };
+    const debut = sorties.find(s => s.date >= depuis)?.date.slice(0, 10), manque = !releves.length && debut && date(debut) - date(depuis) > 45 * JOUR ? debut : null;
+    return { velo, depuis, fini, manque, releves, traces, confirme: !!velo.depuis, journal, pieces, liste, urgence, age: duree(depuis), km: kmEntre(depuis), compteur: le => Math.round(kmEntre(depuis, le)) /* sans heure, la journée compte pour la pièce neuve */, aChanger: urgence.filter(p => p.niveau === 'changer'), aSurveiller: urgence.filter(p => p.niveau === 'surveiller') };
   }
   /* Les sorties de la carte, plus celles qui n'ont pas de trace GPS : elles usent le vélo autant que les autres */
   const toutes = (velo, sorties) => [...sorties, ...(velo?.sans_trace || [])];
+  /* Les kilomètres roulés sans trace GPS : sorties notées à la main et trajets déduits des relevés du compteur */
+  const sansTrace = (velo, sorties) => !velo ? 0 : (velo.sans_trace || []).reduce((t, s) => t + s.km, 0) + creer(velo, toutes(velo, sorties)).releves.reduce((t, r) => t + r.plus, 0);
   /* Le vélo de quelqu'un qui commence son carnet : aucune pièce n'est supposée */
   const vierge = () => ({ nom: 'Mon vélo', modele3d: 'urs', vierge: true, sans: ['varia'], journal: [], reperes: {}, modeles: Object.fromEntries(Object.keys(PIECES).map(k => [k, ''])) });
   const NIVEAUX = { bon: 'En forme', surveiller: 'À surveiller', changer: 'À changer', libre: 'Sans échéance' };
-  return { PIECES, FAMILLES, NIVEAUX, creer, toutes, vierge };
+  return { PIECES, FAMILLES, NIVEAUX, creer, toutes, sansTrace, vierge };
 })();

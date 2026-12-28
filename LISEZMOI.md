@@ -24,6 +24,11 @@ Les flèches de chaque côté (ou ← →) passent d'un vélo à l'autre. Les an
 Les kilomètres viennent des sorties : chacune compte pour le vélo que j'avais ce jour-là, d'après les dates d'arrivée et de fin.
 Ajouter d'anciennes sorties met donc tous les compteurs à jour.
 
+Pour les trajets sans GPS, toucher le kilométrage en haut du panneau et recopier le compteur du vélo (le champ « Total km » de l'Edge) : c'est un relevé.
+Ce que les sorties n'expliquent pas entre deux relevés est réparti jour par jour, et chaque pièce en prend sa part. Après le dernier relevé, seules les sorties s'ajoutent.
+Un relevé est un total : importer une sortie en retard ou en relever un autre ne compte rien deux fois. Il se retire dans **Carnet**.
+En haut de la carte, « en tout » ajoute ces kilomètres sans trace à ceux des sorties, tous vélos confondus.
+
 Dans `data/velo.js`, `autres` liste les anciens vélos, `entre` marque une pose dont la date est approximative (`le` est alors le milieu),
 et `sans_trace` les sorties sans GPS : absentes de la carte, mais leurs kilomètres comptent pour les pièces.
 

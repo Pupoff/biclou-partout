@@ -56,7 +56,7 @@ const Carnets = (() => {
     return {
       nom: mot(v.nom, 40) || 'Mon vélo', modele3d: ['urs', 'triban'].includes(v.modele3d) ? v.modele3d : 'urs', depuis: estJour(v.depuis) ? v.depuis.slice(0, 10) : null, sans: liste(v.sans).filter(estPiece), modeles: objet(v.modeles, t => mot(t, 80)),
       reperes: objet(v.reperes, r => ({ ...(nb(r?.km) && { km: nb(r.km) }), ...(nb(r?.mois) && { mois: nb(r.mois) }) })), ...(v.vierge && { vierge: true }),
-      journal: liste(v.journal).filter(e => e && estJour(e.le) && ['pose', 'soin', 'note'].includes(e.type) && (e.piece ? estPiece(e.piece) : e.type === 'note')).map(e => ({ id: mot(e.id, 40).replace(/[^\w-]/g, ''), le: e.le, type: e.type, ...(e.piece && { piece: e.piece }), texte: mot(e.texte, 500), ...(liste(e.entre).length === 2 && e.entre.every(estJour) && { entre: e.entre }) })),
+      journal: liste(v.journal).filter(e => e && estJour(e.le) && ['pose', 'soin', 'note', 'compteur'].includes(e.type) && (e.type === 'compteur' ? nb(e.km) : e.piece ? estPiece(e.piece) : e.type === 'note')).map(e => ({ id: mot(e.id, 40).replace(/[^\w-]/g, ''), le: e.le, type: e.type, ...(e.type === 'compteur' ? { km: nb(e.km) } : e.piece && { piece: e.piece }), texte: mot(e.texte, 500), ...(liste(e.entre).length === 2 && e.entre.every(estJour) && { entre: e.entre }) })),
       sans_trace: liste(v.sans_trace).filter(s => s && estJour(s.date)).map(s => ({ date: s.date, km: nb(s.km) })), maj: mot(v.maj, 30),
       ...(ancien ? { fin: estJour(v.fin) ? v.fin.slice(0, 10) : v.depuis, raison: mot(v.raison, 40) } : { autres: liste(v.autres).slice(0, 8).filter(a => a && estJour(a.depuis)).map(a => verifierVelo(a, true)) })
     };

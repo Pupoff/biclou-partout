@@ -9,7 +9,7 @@
   const mini = f => f.replace(/\.jpg$/, '-mini.jpg');
 
   /* qui : 'moi', 'tous' ou l'identifiant d'un ami. perso : pas d'atelier.py derrière, chacun garde ses sorties dans son navigateur. */
-  let qui = 'moi', miennes = window.SORTIES || [], amis = [], perso = false; const publie = miennes.length > 0;
+  let qui = 'moi', miennes = window.SORTIES || [], mienVelo = window.VELO, amis = [], perso = false; const publie = miennes.length > 0;
   const TEINTES = ['#f0541e', '#1f5fd0', '#950465', '#30a692', '#864d13', '#6b30a6'], teinte = r => TEINTES[r] || '#5a6a86', ecrit = () => (atelier || perso) && qui === 'moi' && !demo;
   let sorties = [], jeu, demo = false, atelier = false, onglet = 'accueil', choisie = null, jouets = null, film = null;
   /* L'affichage choisi sur l'accueil est retenu d'une visite à l'autre */
@@ -93,11 +93,13 @@
 
   /* ---- Carnet ---- */
   const dessiner = () => { choisie ? pageSortie() : pageAccueil(); };
-  const personnes = () => [...(miennes.length ? [{ id: 'moi', nom: 'Moi', rang: 0, sorties: miennes }] : []), ...amis], point = p => `<i class="point" style="background:${teinte(p.rang)}"></i>`;
+  const personnes = () => [...(miennes.length ? [{ id: 'moi', nom: 'Moi', rang: 0, sorties: miennes, velo: mienVelo }] : []), ...amis], point = p => `<i class="point" style="background:${teinte(p.rang)}"></i>`;
   /* À qui est la carte affichée, et de quoi ajouter quelqu'un ; rien tant qu'il n'y a que la démonstration */
   const cartes = () => { if (!amis.length && (!miennes.length || !(atelier || perso))) return ''; const l = personnes(); return `<div class="qui" role="group" aria-label="Cartes">${(miennes.length ? l : [{ id: 'moi', nom: 'Moi', rang: 0 }, ...l]).map(p => `<button data-qui="${esc(p.id)}" aria-pressed="${p.id === qui}">${point(p)}${esc(p.nom)}</button>`).join('')}${l.length > 1 ? `<button data-qui="tous" aria-pressed="${qui === 'tous'}">Ensemble</button>` : ''}${atelier || perso ? fichiers(amis.length ? '' : 'Carte d’un ami', amis.length ? 'seul' : '', ico('plus'), 'ami', 'Ajouter la carte d’un ami') : ''}</div>`; };
+  /* Sous les sorties enregistrées, le total réel : elles, plus les trajets sans trace que l'atelier connaît */
+  const enTout = () => { const plus = personnes().filter(p => qui === 'tous' || p.id === qui).reduce((t, p) => t + Entretien.sansTrace(p.velo, p.sorties), 0); return plus < 1 ? '' : `<b title="Avec les trajets sans trace">${nb(jeu.km + plus)} km en tout</b>`; };
   function pageAccueil() {
-    pages.innerHTML = `<div class="tete"><h1>${qui === 'moi' ? 'Mes sorties' : qui === 'tous' ? 'Ensemble' : esc(amis.find(a => a.id === qui)?.nom)}</h1><p>${demo ? 'Sorties de démonstration' : `${pl(sorties.length, 'sortie')}, ${nb(jeu.km)} km<span>, ${nb(jeu.dplus)} m D+</span>`}</p></div>${cartes()}
+    pages.innerHTML = `<div class="tete"><h1>${qui === 'moi' ? 'Mes sorties' : qui === 'tous' ? 'Ensemble' : esc(amis.find(a => a.id === qui)?.nom)}</h1><p>${demo ? 'Sorties de démonstration' : `${pl(sorties.length, 'sortie')}, ${nb(jeu.km)} km<span>, ${nb(jeu.dplus)} m D+</span>${enTout()}`}</p></div>${cartes()}
       <div class="onglets" role="tablist">${[['accueil', 'Accueil'], ['sorties', 'Sorties'], ['cols', 'Cols'], ['conquete', 'Conquête']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div>
       <div class="corps">${{ accueil, sorties: listeSorties, cols: listeCols, conquete: conquete }[onglet]()}</div>`;
   }
@@ -334,7 +336,7 @@
   /* Relit les sorties et annonce le butin */
   async function recharger(mot) {
     const avantJeu = demo ? null : jeu, id = choisie?.id; finFilm();
-    if (perso) miennes = await Carnets.miennes(); else { const t = await (await fetch('data/sorties.js', { cache: 'no-store' })).text(); miennes = JSON.parse(t.slice(t.indexOf('=') + 1)); }
+    if (perso) [miennes, mienVelo] = [await Carnets.miennes(), await Carnets.velo()]; else { const t = await (await fetch('data/sorties.js', { cache: 'no-store' })).text(); miennes = JSON.parse(t.slice(t.indexOf('=') + 1)); }
     installer(); montrer(); choisie = null;
     const s = sorties.find(s => s.id === id); s ? ouvrir(s, false) : (carte.choisir(null), velo.remove(), dessiner(), scene());
     const c = jeu.vues.size - (avantJeu?.vues.size || 0), k = jeu.pris.size - (avantJeu?.pris.size || 0), o = jeu.ouverts - (avantJeu?.ouverts || 0), l = jeu.lieux.size - (avantJeu?.lieux.size || 0);
@@ -352,8 +354,8 @@
   const local = location.protocol.startsWith('http') && ['localhost', '127.0.0.1'].includes(location.hostname);
   installer(); if (publie) dessiner();
   const reponse = local ? api('GET', 'atelier').then(r => r.atelier, () => false) : Promise.resolve(false);
-  const debut = Promise.all([reponse, Carnets.amis().catch(() => []), publie ? 0 : Carnets.miennes().catch(() => [])]).then(([v, a, m]) => {
-    atelier = v; perso = !v && !publie; amis = a; if (perso && m.length) { miennes = m; installer(); } dessiner();
+  const debut = Promise.all([reponse, Carnets.amis().catch(() => []), publie ? 0 : Carnets.miennes().catch(() => []), publie ? 0 : Carnets.velo().catch(() => null)]).then(([v, a, m, w]) => {
+    atelier = v; perso = !v && !publie; amis = a; if (perso && m.length) { miennes = m; mienVelo = w; installer(); } dessiner();
   });
   map.once('style.load', async () => {
     try { jouets = Jouets.creer(carte, () => VUES.france().zoom); } catch (e) { console.warn('Pas de jouets 3D', e); }

@@ -29,11 +29,13 @@
       ${C.urgence.length ? `<h3 class="annee">À prévoir</h3>${C.urgence.map(ligne).join('')}` : ''}
       ${C.fini ? '' : '<h3 class="annee">Toutes les pièces</h3>'}${Object.entries(FAMILLES).map(([f, n]) => { const l = C.liste.filter(p => p.famille === f), ouverte = f === famille; return l.length ? `<section class="famille"><button data-famille="${f}" aria-expanded="${ouverte}"><strong>${n}</strong><small>${l.length}</small>${ico('suite')}</button>${ouverte ? l.map(ligne).join('') : ''}</section>` : ''; }).join('')}`;
   }
-  const VERBES = { pose: e => { const p = C.pieces[e.piece]; return p?.ajout && p.faits.filter(f => f.type === 'pose').pop() === e ? 'Installé' : p?.change || 'Pièce changée'; }, soin: e => e.texte || 'Entretien', note: () => '' };
-  const fait = (e, avecNom) => { const v = VERBES[e.type](e), t = e.type === 'soin' ? '' : e.texte; return `<div class="etape ${e.type}"><strong>${avecNom && PIECES[e.piece] ? `<button data-piece="${e.piece}">${PIECES[e.piece].nom}</button>` : ''}${esc(avecNom && e.piece ? v.toLowerCase() : v || t)}</strong><small>${quand(e)}${C.manque || C.fini && !C.km ? '' : `, ${nb(C.compteur(e.le))} km au compteur`}</small>${t && v ? `<p>${esc(t)}</p>` : ''}${ecrire() ? `<button class="retirer" data-retirer="${e.id}" aria-label="Retirer cette ligne">${ico('croix')}</button>` : ''}</div>`; };
+  const VERBES = { pose: e => { const p = C.pieces[e.piece]; return p?.ajout && p.faits.filter(f => f.type === 'pose').pop() === e ? 'Installé' : p?.change || 'Pièce changée'; }, soin: e => e.texte || 'Entretien', note: () => '', compteur: e => `Compteur à ${nb(e.km, 1)} km` };
+  const sansTrace = e => { const r = C.releves.find(r => r.id === e.id); return !r ? ', non compté' : r.plus >= .5 ? `, dont ${nb(r.plus)} km sans trace` : ''; };
+  const relever = () => `<form class="saisie" data-form="compteur"><label>Compteur du vélo, en km<input type="number" name="km" value="${Math.round(C.km) || ''}" min="1" max="200000" step="0.1" inputmode="decimal" required></label><label>Relevé le<input type="date" name="le" value="${aujourdhui()}" min="${C.depuis}" max="${aujourdhui()}" required></label><div class="actions"><button class="fort">Enregistrer</button><button type="button" data-action="annuler">Annuler</button></div></form>`;
+  const fait = (e, avecNom) => { const v = VERBES[e.type](e), t = e.type === 'soin' ? '' : e.texte; return `<div class="etape ${e.type}"><strong>${avecNom && PIECES[e.piece] ? `<button data-piece="${e.piece}">${PIECES[e.piece].nom}</button>` : ''}${esc(avecNom && e.piece ? v.toLowerCase() : v || t)}</strong><small>${quand(e)}${e.type === 'compteur' ? sansTrace(e) : C.manque || C.fini && !C.km ? '' : `, ${nb(C.compteur(e.le))} km au compteur`}</small>${t && v ? `<p>${esc(t)}</p>` : ''}${ecrire() ? `<button class="retirer" data-retirer="${e.id}" aria-label="Retirer cette ligne">${ico('croix')}</button>` : ''}</div>`; };
   function carnet() {
     return `${ecrire() ? `<form data-form="note" class="note-libre"><textarea name="texte" rows="2" placeholder="Une note : révision, bruit bizarre, pression des pneus…" aria-label="Note" required></textarea><div class="actions"><input type="date" name="le" value="${aujourdhui()}" max="${aujourdhui()}" aria-label="Date" required><button class="fort">Noter</button></div></form>` : ''}
-      <div class="journal">${C.journal.map(e => fait(e, true)).join('')}<div class="etape"><strong>Arrivée du vélo</strong><small>${jour(C.depuis)}</small></div></div>${!ecrire() ? '' : saisie === 'depuis' ? arriveeLe('Arrivée du vélo') : `<button class="discret" data-saisie="depuis">${perso ? 'Modifier le vélo' : 'Corriger la date d’arrivée'}</button>${perso ? maCarte() : ''}`}${C.journal.length ? '' : '<p class="aide" style="margin-top:14px">Pour noter une pièce changée ou un graissage, touche la pièce sur le vélo.</p>'}`;
+      <div class="journal">${C.journal.map(e => fait(e, true)).join('')}<div class="etape"><strong>Arrivée du vélo</strong><small>${jour(C.depuis)}</small></div></div>${!ecrire() ? '' : saisie === 'depuis' ? arriveeLe('Arrivée du vélo') : `<button class="discret" data-saisie="compteur">Relever le compteur</button><button class="discret" data-saisie="depuis">${perso ? 'Modifier le vélo' : 'Corriger la date d’arrivée'}</button>${perso ? maCarte() : ''}`}${C.journal.length ? '' : '<p class="aide" style="margin-top:14px">Pour noter une pièce changée ou un graissage, touche la pièce sur le vélo.</p>'}`;
   }
   const manque = () => C.manque ? `<p class="manque">Kilomètres comptés à partir du ${jour(C.manque)}, première sortie enregistrée sur ce vélo.</p>` : '';
   /* À qui est le vélo, et de quoi ajouter quelqu'un */
@@ -41,9 +43,9 @@
   const vide = () => velo.vierge && !C.confirme && !C.km; // ni vélo ni sortie
   function accueil() {
     const v = actuel(), fin = C.fini && `${esc(v.raison || 'Parti')}<span> le ${jour(v.fin)}, après ${C.age.texte}</span>`;
-    pages.innerHTML = `<div class="tete"><h1>${esc(v.nom || 'Mon vélo')}</h1><p>${fin || (vide() ? '' : `${nb(C.km)} km<span> en ${C.age.texte}</span>`)}</p></div>${cartes()}
+    pages.innerHTML = `<div class="tete"><h1>${esc(v.nom || 'Mon vélo')}</h1><p>${fin || (vide() ? '' : `${ecrire() ? `<button data-saisie="compteur" title="Relever le compteur">${nb(C.km)} km</button>` : `${nb(C.km)} km`}<span> en ${C.age.texte}</span>`)}</p></div>${cartes()}
       ${C.fini ? `<div class="corps"><p class="bilan">Arrivé le ${jour(C.depuis)}. ${C.km ? nb(C.km) + ' km roulés.' : 'Aucune sortie enregistrée sur ce vélo pour l’instant.'}</p>${liste()}</div>`
-        : `<div class="onglets" role="tablist">${[['pieces', 'Pièces'], ['carnet', 'Carnet']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div><div class="corps">${onglet === 'carnet' ? carnet() : `${C.urgence.length || vide() ? '' : '<p class="bilan">Tout est en forme</p>'}${manque()}${liste()}`}</div>`}`;
+        : `<div class="onglets" role="tablist">${[['pieces', 'Pièces'], ['carnet', 'Carnet']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div><div class="corps">${saisie === 'compteur' ? relever() : ''}${onglet === 'carnet' ? carnet() : `${C.urgence.length || vide() ? '' : '<p class="bilan">Tout est en forme</p>'}${manque()}${liste()}`}</div>`}`;
   }
   function echeance(p) {
     const { km, mois } = p.repere; if (p.ajout) return 'Pas d’échéance : il suffit de le garder chargé.'; if (p.usure === null) return 'Cette pièce n’a pas d’échéance. Surveille le jeu, les fissures et les bruits.';
@@ -126,7 +128,7 @@
     else if (q.famille) deplier(q.famille); else if (q.piece) ouvrir(q.piece); else if (q.voisine) ouvrir(CLES[(CLES.indexOf(choisie) + +q.voisine + CLES.length) % CLES.length]);
     else if (q.saisie) { saisie = q.saisie; dessiner(); pages.querySelector('.saisie, .carte-question').scrollIntoView({ block: 'nearest' }); }
     else if (q.retirer) { if (Date.now() - sur[0] > 4000 || sur[1] !== q.retirer) { sur = [Date.now(), q.retirer]; return dire('Touche encore une fois pour retirer cette ligne'); } noter({ retirer: q.retirer }, 'Ligne retirée'); }
-    else if (q.action === 'retour') fermer(); else if (q.action === 'annuler') { saisie = null; fiche(); }
+    else if (q.action === 'retour') fermer(); else if (q.action === 'annuler') { saisie = null; dessiner(); }
   };
 
   /* Passer sur une ligne du panneau montre où est la pièce */
@@ -143,6 +145,12 @@
     e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), le = v.le === aujourdhui() ? local() : v.le, k = choisie, quoi = f.dataset.form; // aujourd'hui : l'heure compte, la sortie du matin ne s'ajoute pas à la pièce du soir
     if (quoi === 'depuis') noter({ depuis: $('#depuis').value, ...(perso && { nom: v.nom, modele3d: v.modele3d }) }, 'C’est noté');
     if (quoi === 'note') noter({ ajouter: { le, type: 'note', texte: v.texte } }, 'C’est noté');
+    if (quoi === 'compteur') { // un relevé par jour : le nouveau remplace l'ancien. Un jour passé, il vaut pour toute la journée
+      const km = +v.km, quand = v.le === aujourdhui() ? le : v.le + 'T23:59', autres = C.releves.filter(r => r.le.slice(0, 10) !== v.le), avant = autres.filter(r => r.le < quand).pop(), apres = autres.find(r => r.le > quand), base = avant?.km || 0, sorties = C.traces(avant?.le || C.depuis, quand);
+      if (km < base) return dire(`Le ${jour(avant.le)}, le compteur était déjà à ${nb(base, 1)} km`, 6000); if (apres && km > apres.km) return dire(`Le ${jour(apres.le)}, le compteur n’était qu’à ${nb(apres.km, 1)} km`, 6000);
+      if (km - base < sorties * .9) return dire(`Avec tes sorties, le vélo a déjà ${nb(base + sorties)} km à cette date`, 6000);
+      noter({ ajouter: { le: quand, type: 'compteur', km }, retirer: C.journal.find(e => e.type === 'compteur' && e.le.slice(0, 10) === v.le)?.id }, 'Compteur à jour');
+    }
     if (quoi === 'soin') noter({ ajouter: { le, type: 'soin', piece: k, texte: v.texte } }, 'Entretien noté');
     if (quoi === 'pose') { // le modèle est écrit dans la ligne du carnet, pour ne pas le perdre au changement suivant ; une pose plus ancienne que l'actuelle complète l'histoire sans toucher à la pièce montée
       const p = C.pieces[k], actuelle = p.origine || le >= p.le, texte = [v.modele, v.texte].map(t => t.trim()).filter(Boolean).join(', ');
