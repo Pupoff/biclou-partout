@@ -1,6 +1,8 @@
-# Carte de sorties vélo
+# Biclou partout
 
-**Ouvrir la carte : https://pupoff.github.io/carte-velo/**
+*Plat nulle part.*
+
+**Ouvrir la carte : https://pupoff.github.io/biclou-partout/**
 
 Une carte de France en relief où chaque sortie dissipe un peu de brouillard. Elle compte les cols franchis, les cases explorées et les records.
 
