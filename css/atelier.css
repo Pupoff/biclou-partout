@@ -36,7 +36,6 @@ b.bon,b.surveiller,b.changer{color:var(--t);font-weight:800}
 .usure p{display:flex;justify-content:space-between;color:var(--doux)}.jauge i.bon,.jauge i.surveiller,.jauge i.changer{background:var(--c)}
 .fiche .note{margin:8px 0 14px;color:var(--doux)}
 .saisie{background:#fff6dc;border-radius:18px;padding:14px 14px 2px;margin-bottom:14px}.saisie label{display:block;font-weight:800;margin-bottom:10px}.saisie input{background:#fff!important;margin:4px 0 0!important;font-size:16px!important}
-.discret{background:none;color:var(--doux);padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}.discret:hover{background:none;color:var(--encre)}
 .atelier .etape strong{display:block;font-weight:800;line-height:1.35;padding-right:36px}.atelier .etape strong button{display:inline;min-height:0;padding:0;background:none;font:inherit;text-decoration:underline;text-underline-offset:3px;margin-right:6px}
 .etape.pose::before{background:var(--or);border-color:#b8560b}.etape.soin::before{border-color:#2fa36b}.etape p{white-space:pre-wrap}
 .etape .retirer{position:absolute;right:-6px;top:-10px;width:40px;min-height:40px;padding:0;background:none;display:inline-flex;color:var(--doux)}.etape .retirer:hover{color:var(--orange)}.etape .retirer .ico{width:14px;height:14px}

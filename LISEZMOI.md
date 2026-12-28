@@ -41,8 +41,8 @@ Son altimètre se trompait : leur altitude et leur dénivelé sont calculés d'a
 **Envoyer sa carte :** onglet **Sorties > Partager**. Le bouton crée un petit fichier `carte-….json` à envoyer aux amis.
 Il contient les traces entières, départs compris, et le vélo avec son carnet. C'est aussi la sauvegarde des deux pages.
 
-**Ouvrir la carte d'un ami :** même endroit, ou glisser son fichier sur la carte. Des boutons **Moi | Léa | Ensemble** apparaissent alors en haut du panneau.
-Un nouvel envoi remplace l'ancien.
+**Ouvrir la carte d'un ami :** même endroit, ou glisser son fichier sur la carte. Des boutons **Moi | Léa | Ensemble** apparaissent alors en haut du panneau,
+avec un **+** pour ajouter quelqu'un d'autre. Un nouvel envoi remplace l'ancien. Pour l'enlever : **Retirer cette carte**, en bas de son accueil.
 
 **Le site pour les amis :**
 

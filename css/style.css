@@ -38,12 +38,12 @@ h1{font:700 42px/1 Caveat,cursive}
 .corps{padding:16px 16px 20px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.actions>*{flex:1 1 auto;padding:0 12px}
 .large{width:100%}
+.discret{background:none;color:var(--doux);padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}.discret:hover{background:none;color:var(--encre)}
 /* À qui est la carte affichée */
-.qui{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px}.qui button{min-height:36px;padding:0 14px;font-size:14px}.qui [aria-pressed=true],.qui [aria-pressed=true]:hover{background:var(--encre);color:#fff}
+.qui{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px}.qui button{min-height:36px;padding:0 14px;font-size:14px}@media(max-width:760px){.qui button{padding:0 10px}}.qui .fichier{width:36px;min-height:36px;padding:0;margin:0}.qui .ico{width:14px;height:14px}.qui [aria-pressed=true],.qui [aria-pressed=true]:hover{background:var(--encre);color:#fff}
 .point{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px #fff}
 #partage{border:0;padding:20px;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border-radius:26px;background:var(--papier);color:var(--encre);box-shadow:0 20px 70px rgba(10,20,40,.5)}#partage::backdrop{background:rgba(24,36,60,.5)}
-#partage .barre{padding:0 0 14px}#partage h2{font:var(--main)}#partage h3{font:800 16px/1.2 Nunito,system-ui,sans-serif;margin:24px 0 8px}#partage .aide{margin:8px 4px 0}#partage .large+.large{margin-top:8px}#partage .aide+.large{margin-top:16px}
-#partage .ligne{display:flex;align-items:center;min-height:44px;padding:0 0 0 4px}#partage .ligne:hover{background:none}#partage .ligne button{min-height:36px;font-size:14px}#partage .ligne+.bouton{margin-top:8px}#partage .point{margin-right:6px}
+#partage .barre{padding:0 0 14px}#partage h2{font:var(--main)}#partage .aide{margin:8px 4px 0}#partage .large+.large{margin-top:8px}#partage .aide+.large{margin-top:16px}
 .champ{display:block;font-weight:800;margin-bottom:16px}.champ input{margin:8px 0 0;width:100%;min-height:44px;font:600 16px/1.2 Nunito,system-ui,sans-serif;color:var(--encre);background:var(--ciel);border:0;border-radius:14px;padding:0 14px}
 .fichier{position:relative;overflow:hidden}.fichier input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 .annee{font:var(--main);margin:14px 4px 4px}.annee:first-child{margin-top:0}

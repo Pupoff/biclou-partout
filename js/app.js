@@ -94,21 +94,22 @@
   const dessiner = () => { choisie ? pageSortie() : pageAccueil(); };
   const personnes = () => [...(miennes.length ? [{ id: 'moi', nom: 'Moi', rang: 0, sorties: miennes }] : []), ...amis], point = p => `<i class="point" style="background:${teinte(p.rang)}"></i>`;
   /* À qui est la carte affichée ; rien tant qu'aucun ami n'a envoyé la sienne */
-  const cartes = () => { if (!amis.length) return ''; const l = personnes(); return `<div class="qui" role="group" aria-label="Cartes">${(miennes.length ? l : [{ id: 'moi', nom: 'Moi', rang: 0 }, ...l]).map(p => `<button data-qui="${esc(p.id)}" aria-pressed="${p.id === qui}">${point(p)}${esc(p.nom)}</button>`).join('')}${l.length > 1 ? `<button data-qui="tous" aria-pressed="${qui === 'tous'}">Ensemble</button>` : ''}</div>`; };
+  const cartes = () => { if (!amis.length) return ''; const l = personnes(); return `<div class="qui" role="group" aria-label="Cartes">${(miennes.length ? l : [{ id: 'moi', nom: 'Moi', rang: 0 }, ...l]).map(p => `<button data-qui="${esc(p.id)}" aria-pressed="${p.id === qui}">${point(p)}${esc(p.nom)}</button>`).join('')}${l.length > 1 ? `<button data-qui="tous" aria-pressed="${qui === 'tous'}">Ensemble</button>` : ''}${atelier || perso ? fichiers('', '', ico('plus'), 'ami', 'Ajouter la carte d’un ami') : ''}</div>`; };
   function pageAccueil() {
     pages.innerHTML = `<div class="tete"><h1>${qui === 'moi' ? 'Mes sorties' : qui === 'tous' ? 'Ensemble' : esc(amis.find(a => a.id === qui)?.nom)}</h1><p>${demo ? 'Sorties de démonstration' : `${pl(sorties.length, 'sortie')}, ${nb(jeu.km)} km<span>, ${nb(jeu.dplus)} m D+</span>`}</p></div>${cartes()}
       <div class="onglets" role="tablist">${[['accueil', 'Accueil'], ['sorties', 'Sorties'], ['cols', 'Cols'], ['conquete', 'Conquête']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div>
       <div class="corps">${{ accueil, sorties: listeSorties, cols: listeCols, conquete: conquete }[onglet]()}</div>`;
   }
-  const fichiers = (mot, classe = '', plus = '', aqui = '') => `<label class="bouton fichier ${classe}">${plus}${mot}<input type="file" multiple data-aqui="${aqui}" aria-label="${mot}"></label>`; // sans filtre : les téléphones grisent les .gpx et les .fit
-  const outils = cible => perso ? cible || qui !== 'moi' ? '' : `<div class="actions">${fichiers(demo ? 'Mes sorties' : 'Ajouter', demo ? 'fort' : '', ico('plus'), demo ? 'moi' : '')}${demo && !amis.length ? fichiers('Carte d’un ami', '', '', 'ami') : `<button data-action="partager">${demo ? 'Cartes des amis' : 'Partager'}</button>`}</div>${demo ? '<p class="aide">GPX, FIT, zip de Garmin, Strava ou Suunto, ou ta carte. Tout reste dans ce navigateur.</p>' : ''}`
+  const fichiers = (mot, classe = '', plus = '', aqui = '', dit = mot) => `<label class="bouton fichier ${classe}"${mot ? '' : ` title="${dit}"`}>${plus}${mot}<input type="file" multiple data-aqui="${aqui}" aria-label="${dit}"></label>`; // sans filtre : les téléphones grisent les .gpx et les .fit
+  const outils = cible => perso ? cible || qui !== 'moi' ? '' : `<div class="actions">${fichiers(demo ? 'Mes sorties' : 'Ajouter', demo ? 'fort' : '', ico('plus'), demo ? 'moi' : '')}${!demo ? '<button data-action="partager">Partager</button>' : amis.length ? '' : fichiers('Carte d’un ami', '', '', 'ami')}</div>${demo ? '<p class="aide">GPX, FIT, zip de Garmin, Strava ou Suunto, ou ta carte. Tout reste dans ce navigateur.</p>' : ''}`
     : atelier && qui === 'moi' ? `<div class="actions">${cible ? '' : `<button class="fort" data-action="garmin">${ico('synchro')}Garmin</button>`}<label class="bouton fichier">${ico('plus')}${cible ? 'Ajouter des photos' : 'GPX, photos'}<input type="file" multiple accept="${cible ? '' : '.gpx,.json,'}image/*,.heic" aria-label="Ajouter des fichiers"></label>${cible || demo ? '' : '<button data-action="partager">Partager</button>'}</div>` : '';
   const ligneSortie = (s, g, o) => `<button class="sortie" data-sortie="${esc(s.id)}">${vignette(s)}<span><strong>${esc(s.nom)}</strong><small>${qui === 'tous' ? esc(s.nomQui) + ', ' : ''}${jour(s.date, o)}, ${nb(s.km)} km, ${nb(s.dplus)} m D+</small>${g ? `<small class="gains">${g}</small>` : ''}</span></button>`;
   function accueil() {
     const plus = f => sorties.reduce((m, s) => f(s) > f(m) ? s : m), haut = s => (s.alt || []).reduce((m, a) => Math.max(m, a), 0), cime = plus(haut), choix = new Map();
     for (const [s, mot] of [[plus(s => s.km), 'La plus longue'], [plus(s => s.dplus || 0), 'La plus grimpante'], [cime, `La plus haute, ${nb(haut(cime))} m`]]) choix.has(s) ? choix.set(s, choix.get(s) + ', ' + mot.toLowerCase()) : choix.set(s, mot);
     return `${demo ? outils() : ''}${sorties.length > 1 ? `<button class="${demo && perso ? '' : 'fort '}histoire" data-action="histoire">Rejouer toutes les sorties</button>` : ''}
-      <h3 class="annee">Records</h3>${[...choix].map(([s, mot]) => ligneSortie(s, mot, { day: 'numeric', month: 'long', year: 'numeric' })).join('')}`;
+      <h3 class="annee">Records</h3>${[...choix].map(([s, mot]) => ligneSortie(s, mot, { day: 'numeric', month: 'long', year: 'numeric' })).join('')}
+      ${(atelier || perso) && amis.some(a => a.id === qui) ? '<button class="discret" data-action="retirerCarte">Retirer cette carte</button>' : ''}`;
   }
   function listeSorties() {
     let an = ''; const l = sorties.map(s => {
@@ -238,7 +239,7 @@
 
   /* ---- Clics du carnet ---- */
   const quandPret = f => carte.pret ? f() : map.once('style.load', () => setTimeout(f));
-  const ACTIONS = { retour: fermer, rouler, cadrer: () => { arreter(); cadrer(choisie.boite); }, garmin, retirer, histoire, partager: () => partager() };
+  const ACTIONS = { retour: fermer, rouler, cadrer: () => { arreter(); cadrer(choisie.boite); }, garmin, retirer, retirerCarte, histoire, partager: () => partager() };
   pages.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
     const garder = s => pages.querySelector(s)?.focus({ preventScroll: true });
@@ -266,9 +267,10 @@
   const modifier = m => (perso ? Carnets.modifier(choisie.id, m) : api('PATCH', 'sortie/' + choisie.id, JSON.stringify(m))).then(r => { for (const k of ['nom', 'note', 'photos']) choisie[k] = r[k] ?? choisie[k]; dire('C’est noté', 1400); }).catch(erreur);
   async function garmin(b) { b.disabled = true; dire('Je regarde chez Garmin…', 6e5); try { const r = await api('POST', 'garmin'); await recharger(r.nouvelles.length ? '' : r.photos ? pl(r.photos, 'nouvelle photo') : 'Rien de nouveau chez Garmin'); if (r.a_reprendre) setTimeout(() => dire(`${pl(r.a_reprendre, 'sortie')} pas encore prête${r.a_reprendre > 1 ? 's' : ''} chez Garmin. Relance la synchro dans quelques minutes`, 8000), r.nouvelles.length ? 6200 : 0); } catch (e) { erreur(e); } b.disabled = false; }
   let sur = 0; async function retirer() { if (Date.now() - sur > 4000) { sur = Date.now(); return dire('Touche encore une fois pour retirer cette sortie'); } try { await (perso ? Carnets.retirer(choisie.id) : api('DELETE', 'sortie/' + choisie.id)); fermer(); await recharger('Sortie retirée'); } catch (e) { erreur(e); } }
+  async function retirerCarte() { if (Date.now() - sur > 4000) { sur = Date.now(); return dire('Touche encore une fois pour retirer cette carte'); } const { nom } = amis.find(a => a.id === qui); amis = await Carnets.retirerAmi(qui); basculer('moi'); dire(`Carte de ${esc(nom)} retirée`); }
   async function deposer(fichiers, aqui) {
     const l = [...fichiers], c = l.filter(f => /\.json$/i.test(f.name)); if (dialogue.open) dialogue.close(); for (const f of c) await recevoir(f, aqui).catch(erreur);
-    fichiers = l.filter(f => !c.includes(f)); if (!fichiers.length) return; if (qui !== 'moi') basculer('moi'); if (perso) return importer(fichiers).catch(erreur);
+    fichiers = l.filter(f => !c.includes(f)); if (!fichiers.length) return; if (aqui === 'ami') return erreur(new Error('Ce fichier n’est pas une carte')); if (qui !== 'moi') basculer('moi'); if (perso) return importer(fichiers).catch(erreur);
     let rates = [], photos = 0, faits = 0, ou = null; const cible = choisie && !demo ? choisie.id : ''; fichiers = [...fichiers].sort((a, b) => /\.gpx$/i.test(b.name) - /\.gpx$/i.test(a.name));
     for (const f of fichiers) {
       dire(`${++faits} sur ${fichiers.length}…`, 6e5);
@@ -294,17 +296,15 @@
   }
   async function partager() {
     const r = await Carnets.reglages();
-    dialogue.innerHTML = `<div class="barre"><h2>${miennes.length ? 'Partager' : 'Cartes des amis'}</h2><button class="rond" data-fin aria-label="Fermer">${ico('croix')}</button></div>
-      ${miennes.length ? `<label class="champ">Ton prénom<input type="text" required pattern=".*\\S.*" maxlength="24" autocomplete="given-name" value="${esc(r.nom)}"></label>
-      <button class="fort large" data-envoi>Créer ma carte à envoyer</button>
-      <h3>Cartes des amis</h3>` : ''}${amis.map(a => `<div class="ligne"><span>${point(a)} ${esc(a.nom)}, ${pl(a.sorties.length, 'sortie')}</span><button data-retirer="${esc(a.id)}" aria-label="Retirer la carte de ${esc(a.nom)}">Retirer</button></div>`).join('')}${fichiers('Ouvrir une carte reçue', 'large', '', 'ami')}`;
-    const nom = dialogue.querySelector('input[type=text]'); if (nom) nom.onchange = () => Carnets.reglages({ nom: nom.value.trim() });
+    dialogue.innerHTML = `<div class="barre"><h2>Partager</h2><button class="rond" data-fin aria-label="Fermer">${ico('croix')}</button></div>
+      <label class="champ">Ton prénom<input type="text" required pattern=".*\\S.*" maxlength="24" autocomplete="given-name" value="${esc(r.nom)}"></label>
+      <button class="fort large" data-envoi>Créer ma carte à envoyer</button>${amis.length ? '' : fichiers('Carte d’un ami', 'large', '', 'ami')}`;
+    const nom = dialogue.querySelector('input[type=text]'); nom.onchange = () => Carnets.reglages({ nom: nom.value.trim() });
     if (!dialogue.open) dialogue.showModal();
   }
   dialogue.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
     if ('fin' in q) dialogue.close();
-    else if (q.retirer) { amis = await Carnets.retirerAmi(q.retirer); dessiner(); partager(); }
     else if ('envoi' in q) {
       const nom = dialogue.querySelector('input[type=text]'); if (!nom.reportValidity()) return;
       b.disabled = true; try { await Carnets.reglages({ nom: nom.value.trim() }); await envoyer(); } catch (e) { dialogue.close(); erreur(e); } b.disabled = false;
