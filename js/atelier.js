@@ -21,7 +21,7 @@
   const anneau = p => `<i class="anneau ${p.niveau}" style="--u:${Math.min(1, p.usure ?? 0) * 100}%"></i>`;
   const ligne = p => C.fini ? `<button class="piece" data-piece="${p.k}"><span><strong>${p.nom}</strong><small>${esc(p.modele)}</small></span></button>` : `<button class="piece" data-piece="${p.k}">${anneau(p)}<span><strong>${p.nom}</strong><small>${p.niveau === 'changer' || p.niveau === 'surveiller' ? `<b class="${p.niveau}">${NIVEAUX[p.niveau]}</b>` : esc(p.modele)}</small></span><span class="age"><b>${p.age.texte}</b><small>${p.kmPose ? nb(p.kmPose) + ' km' : ''}</small></span></button>`;
   const arriveeLe = titre => { const date = `<input type="date" id="depuis" value="${C.depuis}" max="${aujourdhui()}" required>`; return `<form class="carte-question" data-form="depuis"><label for="depuis">${titre}</label>${perso ? `${date}<input type="text" name="nom" maxlength="40" aria-label="Nom du vélo" placeholder="Nom du vélo" value="${esc(velo.vierge && !C.confirme ? '' : velo.nom)}"><select name="modele3d" aria-label="Modèle en 3D">${[['urs', 'BMC URS'], ['triban', 'Triban GRVL']].map(([k, n]) => `<option value="${k}" ${k === velo.modele3d ? 'selected' : ''}>En 3D : ${n}</option>`).join('')}</select>` : `<p>Les pièces d’origine comptent leur âge depuis ce jour.${C.confirme ? '' : ' Sans réponse, je pars de la première sortie enregistrée.'}</p>`}<div class="actions">${perso ? '' : date}<button class="fort">Valider</button></div></form>`; };
-  const ouvrirFichier = '<label class="bouton fichier large">Ouvrir un fichier<input type="file" aria-label="Ouvrir un fichier"></label>';
+  const ouvrirFichier = `<div class="actions ouvrir">${[['moi', 'Ma carte'], ['ami', 'Carte d’un ami']].map(([k, n]) => `<label class="bouton fichier">${n}<input type="file" data-aqui="${k}" aria-label="${n}"></label>`).join('')}</div>`;
   function liste() {
     return `${ecrire() && !C.confirme ? (perso ? ouvrirFichier : '') + arriveeLe('Depuis quand as-tu ce vélo ?') : ''}
       ${C.urgence.length ? `<h3 class="annee">À prévoir</h3>${C.urgence.map(ligne).join('')}` : ''}
@@ -150,13 +150,13 @@
   };
 
   /* ---- Ouvrir un fichier : le même que sur la carte ---- */
-  async function recevoir(f) {
-    const r = await Carnets.recevoir(f, perso, Carnets.demander($('#partage'))); if (!r) return; if (r.propre) return dire('C’est ton propre fichier');
-    if (r.moi) { [miennes, mien] = [await Carnets.miennes(), await Carnets.velo() || Entretien.vierge()]; basculer('moi'); return dire(`<span><b>${esc(velo.nom)}</b>${nb(C.km)} km</span>`); }
+  async function recevoir(f, aqui) {
+    const r = await Carnets.recevoir(f, perso, Carnets.demander($('#partage')), aqui); if (!r) return; if (r.propre) return dire('C’est ton propre fichier');
+    if (r.moi) { [miennes, mien, amis] = [await Carnets.miennes(), await Carnets.velo() || Entretien.vierge(), await Carnets.amis()]; basculer('moi'); return dire(`<span><b>${esc(velo.nom)}</b>${nb(C.km)} km</span>`); }
     amis = r.amis; if (r.carte.velo) basculer(r.ami); else { dessiner(); dire(`Pas de vélo dans la carte de ${esc(r.carte.nom)}`); }
   }
-  const deposer = l => { for (const f of l) recevoir(f).catch(e => dire(esc(e.message), 6500)); };
-  document.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files.length) { deposer(e.target.files); e.target.value = ''; } });
+  const deposer = (l, aqui) => { for (const f of l) recevoir(f, aqui).catch(e => dire(esc(e.message), 6500)); };
+  document.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files.length) { deposer(e.target.files, e.target.dataset.aqui); e.target.value = ''; } });
   for (const ev of ['dragover', 'drop']) addEventListener(ev, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); if (ev === 'drop') deposer(e.dataTransfer.files); });
 
   /* ---- Démarrage ---- */

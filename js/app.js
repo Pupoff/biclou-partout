@@ -100,8 +100,8 @@
       <div class="onglets" role="tablist">${[['accueil', 'Accueil'], ['sorties', 'Sorties'], ['cols', 'Cols'], ['conquete', 'Conquête']].map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div>
       <div class="corps">${{ accueil, sorties: listeSorties, cols: listeCols, conquete: conquete }[onglet]()}</div>`;
   }
-  const fichiers = (mot, classe = '', plus = '') => `<label class="bouton fichier ${classe}">${plus}${mot}<input type="file" multiple aria-label="${mot}"></label>`; // sans filtre : les téléphones grisent les .gpx et les .fit
-  const outils = cible => perso ? cible || qui !== 'moi' ? '' : `<div class="actions">${fichiers(demo ? 'Mes sorties' : 'Ajouter', demo ? 'fort' : '', ico('plus'))}${demo && !amis.length ? fichiers('Carte d’un ami') : `<button data-action="partager">${demo ? 'Cartes des amis' : 'Partager'}</button>`}</div>${demo ? '<p class="aide">Fichiers GPX ou FIT, ou l’archive zip de Garmin, Strava ou Suunto. Tout reste dans ce navigateur.</p>' : ''}`
+  const fichiers = (mot, classe = '', plus = '', aqui = '') => `<label class="bouton fichier ${classe}">${plus}${mot}<input type="file" multiple data-aqui="${aqui}" aria-label="${mot}"></label>`; // sans filtre : les téléphones grisent les .gpx et les .fit
+  const outils = cible => perso ? cible || qui !== 'moi' ? '' : `<div class="actions">${fichiers(demo ? 'Mes sorties' : 'Ajouter', demo ? 'fort' : '', ico('plus'), demo ? 'moi' : '')}${demo && !amis.length ? fichiers('Carte d’un ami', '', '', 'ami') : `<button data-action="partager">${demo ? 'Cartes des amis' : 'Partager'}</button>`}</div>${demo ? '<p class="aide">GPX, FIT, zip de Garmin, Strava ou Suunto, ou ta carte. Tout reste dans ce navigateur.</p>' : ''}`
     : atelier && qui === 'moi' ? `<div class="actions">${cible ? '' : `<button class="fort" data-action="garmin">${ico('synchro')}Garmin</button>`}<label class="bouton fichier">${ico('plus')}${cible ? 'Ajouter des photos' : 'GPX, photos'}<input type="file" multiple accept="${cible ? '' : '.gpx,.json,'}image/*,.heic" aria-label="Ajouter des fichiers"></label>${cible || demo ? '' : '<button data-action="partager">Partager</button>'}</div>` : '';
   const ligneSortie = (s, g, o) => `<button class="sortie" data-sortie="${esc(s.id)}">${vignette(s)}<span><strong>${esc(s.nom)}</strong><small>${qui === 'tous' ? esc(s.nomQui) + ', ' : ''}${jour(s.date, o)}, ${nb(s.km)} km, ${nb(s.dplus)} m D+</small>${g ? `<small class="gains">${g}</small>` : ''}</span></button>`;
   function accueil() {
@@ -266,8 +266,8 @@
   const modifier = m => (perso ? Carnets.modifier(choisie.id, m) : api('PATCH', 'sortie/' + choisie.id, JSON.stringify(m))).then(r => { for (const k of ['nom', 'note', 'photos']) choisie[k] = r[k] ?? choisie[k]; dire('C’est noté', 1400); }).catch(erreur);
   async function garmin(b) { b.disabled = true; dire('Je regarde chez Garmin…', 6e5); try { const r = await api('POST', 'garmin'); await recharger(r.nouvelles.length ? '' : r.photos ? pl(r.photos, 'nouvelle photo') : 'Rien de nouveau chez Garmin'); if (r.a_reprendre) setTimeout(() => dire(`${pl(r.a_reprendre, 'sortie')} pas encore prête${r.a_reprendre > 1 ? 's' : ''} chez Garmin. Relance la synchro dans quelques minutes`, 8000), r.nouvelles.length ? 6200 : 0); } catch (e) { erreur(e); } b.disabled = false; }
   let sur = 0; async function retirer() { if (Date.now() - sur > 4000) { sur = Date.now(); return dire('Touche encore une fois pour retirer cette sortie'); } try { await (perso ? Carnets.retirer(choisie.id) : api('DELETE', 'sortie/' + choisie.id)); fermer(); await recharger('Sortie retirée'); } catch (e) { erreur(e); } }
-  async function deposer(fichiers) {
-    const l = [...fichiers], c = l.filter(f => /\.json$/i.test(f.name)); if (dialogue.open) dialogue.close(); for (const f of c) await recevoir(f).catch(erreur);
+  async function deposer(fichiers, aqui) {
+    const l = [...fichiers], c = l.filter(f => /\.json$/i.test(f.name)); if (dialogue.open) dialogue.close(); for (const f of c) await recevoir(f, aqui).catch(erreur);
     fichiers = l.filter(f => !c.includes(f)); if (!fichiers.length) return; if (qui !== 'moi') basculer('moi'); if (perso) return importer(fichiers).catch(erreur);
     let rates = [], photos = 0, faits = 0, ou = null; const cible = choisie && !demo ? choisie.id : ''; fichiers = [...fichiers].sort((a, b) => /\.gpx$/i.test(b.name) - /\.gpx$/i.test(a.name));
     for (const f of fichiers) {
@@ -276,7 +276,7 @@
     }
     if (ou) await recharger(photos ? pl(photos, 'photo') + ' en place' : ''); if (rates.length) erreur(new Error((rates.length > 1 ? rates.length + ' fichiers refusés. ' : '') + rates[0])); if (cible || (photos && ou)) ouvrir(sorties.find(s => s.id === (cible || ou)), !cible);
   }
-  document.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files.length) deposer(e.target.files); });
+  document.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files.length) deposer(e.target.files, e.target.dataset.aqui); });
   /* Lit les fichiers ici même, sans rien envoyer */
   async function importer(l) {
     const n = [], ecarts = { sport: 0, trace: 0, illisible: 0 }; let mot = ''; dire('Lecture…', 6e5);
@@ -297,7 +297,7 @@
     dialogue.innerHTML = `<div class="barre"><h2>${miennes.length ? 'Partager' : 'Cartes des amis'}</h2><button class="rond" data-fin aria-label="Fermer">${ico('croix')}</button></div>
       ${miennes.length ? `<label class="champ">Ton prénom<input type="text" required pattern=".*\\S.*" maxlength="24" autocomplete="given-name" value="${esc(r.nom)}"></label>
       <button class="fort large" data-envoi>Créer ma carte à envoyer</button>
-      <h3>Cartes des amis</h3>` : ''}${amis.map(a => `<div class="ligne"><span>${point(a)} ${esc(a.nom)}, ${pl(a.sorties.length, 'sortie')}</span><button data-retirer="${esc(a.id)}" aria-label="Retirer la carte de ${esc(a.nom)}">Retirer</button></div>`).join('')}${fichiers('Ouvrir une carte reçue', 'large')}`;
+      <h3>Cartes des amis</h3>` : ''}${amis.map(a => `<div class="ligne"><span>${point(a)} ${esc(a.nom)}, ${pl(a.sorties.length, 'sortie')}</span><button data-retirer="${esc(a.id)}" aria-label="Retirer la carte de ${esc(a.nom)}">Retirer</button></div>`).join('')}${fichiers('Ouvrir une carte reçue', 'large', '', 'ami')}`;
     const nom = dialogue.querySelector('input[type=text]'); if (nom) nom.onchange = () => Carnets.reglages({ nom: nom.value.trim() });
     if (!dialogue.open) dialogue.showModal();
   }
@@ -316,9 +316,9 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = fichier.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
     dialogue.close(); dire(`<span><b>${esc(fichier.name)}</b>${pl(miennes.length, 'sortie')}</span>`, 6000);
   }
-  async function recevoir(f) {
-    const r = await Carnets.recevoir(f, perso, Carnets.demander(dialogue)); if (!r) return; if (r.propre) return dire('C’est ta propre carte');
-    if (r.moi) { const n = r.ajoutees; if (qui !== 'moi') basculer('moi'); return recharger(n ? pl(n, 'sortie') + ' retrouvée' + (n > 1 ? 's' : '') : ''); }
+  async function recevoir(f, aqui) {
+    const r = await Carnets.recevoir(f, perso, Carnets.demander(dialogue), aqui); if (!r) return; if (r.propre) return dire('C’est ta propre carte');
+    if (r.moi) { const n = r.ajoutees; amis = await Carnets.amis(); if (qui !== 'moi') basculer('moi'); return recharger(n ? pl(n, 'sortie') + ' retrouvée' + (n > 1 ? 's' : '') : ''); }
     amis = r.amis; basculer(r.ami, true); dire(`<span><b>${esc(r.carte.nom)}</b>${pl(r.carte.sorties.length, 'sortie')}</span>`);
   }
   let survol = 0; for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListener(ev, e => {

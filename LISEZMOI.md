@@ -53,7 +53,7 @@ python3 atelier.py exporter   # prépare publication/, à déposer chez un hébe
 
 Ce site ne contient aucune de mes sorties. Chacun y ajoute les siennes (GPX, FIT, TCX, ou l'archive zip de Garmin, Strava ou Suunto),
 elles restent dans son navigateur. Pour changer d'appareil : **Partager > Créer ma carte à envoyer**, puis ouvrir ce fichier là-bas.
-Pour y mettre les miennes : dans mon atelier, créer ma carte, puis l'ouvrir sur le site (**Atelier > Ouvrir un fichier**, ou en le glissant sur la carte) et répondre « C'est la mienne ».
+Pour y mettre les miennes : dans mon atelier, créer ma carte, puis l'ouvrir sur le site avec **Mes sorties** (ou **Atelier > Ma carte**).
 Le site ne renvoie rien à mon atelier : je note mes entretiens ici, puis je refais le fichier. Entre deux carnets de vélo, le site garde le plus récent.
 À refaire après de nouvelles sorties : seules les nouvelles s'ajoutent.
 Les photos et la synchro Garmin n'existent qu'avec `atelier.py`.

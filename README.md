@@ -23,9 +23,9 @@ Deux vélos existent en 3D : un BMC URS et un Triban GRVL.
 
 ## Partager
 
-**Carte > Sorties > Partager** crée un fichier `carte-prenom.json` à envoyer à ses amis. Il contient les sorties et le carnet du vélo, et s'ouvre depuis la carte ou depuis l'atelier.
+**Carte > Sorties > Partager** crée un fichier `carte-prenom.json` à envoyer à ses amis. Il contient les sorties et le carnet du vélo, et s'ouvre avec **Carte d'un ami**, depuis la carte ou depuis l'atelier.
 
-Les traces y sont entières, donc aussi le lieu de départ. Il sert également de sauvegarde, ou à passer sur un autre appareil.
+Les traces y sont entières, donc aussi le lieu de départ. Il sert également de sauvegarde, ou à passer sur un autre appareil : là, l'ouvrir avec **Mes sorties**.
 
 ## Modifier le site
 

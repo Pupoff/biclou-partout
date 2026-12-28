@@ -73,11 +73,13 @@ const Carnets = (() => {
     return { id: v.id.replace(/[^\w-]/g, '').slice(0, 40).replace(/^(moi|tous)?$/, 'ami'), nom: mot(v.nom, 24) || 'Ami', le: /^\d{4}-\d\d-\d\d$/.test(v.le) ? v.le : '', velo: verifierVelo(v.velo), sorties: tri(sorties) };
   }
   /* Ouvre un fichier, depuis la carte ou l'atelier. Rend { moi, ajoutees }, { ami } ou null si on renonce.
+     aqui : 'moi' ou 'ami', dit par le bouton. Un fichier glissé ne le dit pas : on demande si mon carnet est vide.
      Mon carnet : les sorties s'ajoutent, et le vélo noté le plus récemment l'emporte. */
-  async function recevoir(f, perso, demander) {
-    const c = verifier(await f.text()), r = await reglages(), la = await amis(), mienne = c.id === r.id || perso && !(await miennes()).length && !la.some(a => a.id === c.id) && await demander(c); // carnet vide : c'est peut-être ma carte, d'un autre appareil
+  async function recevoir(f, perso, demander, aqui) {
+    const c = verifier(await f.text()), r = await reglages(), la = await amis(), mienne = c.id === r.id || perso && (aqui ? aqui === 'moi' : !(await miennes()).length && !la.some(a => a.id === c.id) && await demander(c));
     if (mienne === null) return null; if (mienne && !perso) return { propre: true };
     if (!mienne) return { ami: c.id, carte: c, amis: await poserAmi(c) };
+    if (la.some(a => a.id === c.id)) await retirerAmi(c.id); // rangée par erreur chez les amis
     await reglages({ id: c.id, nom: c.nom }); if (c.velo) await changer('velo', v => v && (v.maj || '') > c.velo.maj ? v : c.velo); return { moi: true, ajoutees: await ajouter(c.sorties) };
   }
   /* « C'est la mienne » ou « celle d'un ami » */
