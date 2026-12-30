@@ -8,6 +8,7 @@ brut/
 reglages.json
 outils/premier-jet.html
 *.zip
+*.pdf
 *.gpx
 *.fit
 carte-*.json

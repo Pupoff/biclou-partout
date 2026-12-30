@@ -19,7 +19,7 @@ Il n'y a pas de compte. Les sorties sont lues et gardées dans le navigateur, el
 
 La page **Atelier** montre son vélo en 3D, avec l'âge et les kilomètres de chaque pièce. On y donne le nom du vélo et sa date d'arrivée, puis on note les pièces changées et les entretiens. Les kilomètres viennent des sorties de la carte.
 
-Deux vélos existent en 3D : un BMC URS et un Triban GRVL.
+Six vélos existent en 3D : un BMC URS, un Triban GRVL, un Bianchi Mega Pro L, un Rockrider 5.1, un Sunn Maxe et un Peugeot Performance 5000.
 
 ## Partager
 

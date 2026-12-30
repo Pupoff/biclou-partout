@@ -272,7 +272,12 @@
   /* ---- Ajouter et modifier : avec atelier.py, sinon dans ce navigateur ---- */
   const api = async (verbe, chemin, corps) => { const r = await fetch('api/' + chemin, { method: verbe, body: corps, headers: { 'X-Atelier': '1' } }), j = await r.json(); if (!r.ok) throw new Error(j.erreur); return j; };
   const erreur = e => dire(esc(e.message), 6500);
-  const modifier = m => (perso ? Carnets.modifier(choisie.id, m) : api('PATCH', 'sortie/' + choisie.id, JSON.stringify(m))).then(r => { for (const k of ['nom', 'note', 'photos']) choisie[k] = r[k] ?? choisie[k]; dire('C’est noté', 1400); }).catch(erreur);
+  /* La sortie affichée est une copie : ce qu'on note va aussi dans « miennes », d'où part le fichier à partager. La page a pu être fermée entre-temps. */
+  let note = Promise.resolve();
+  const modifier = m => { const s = choisie; return note = (perso ? Carnets.modifier(s.id, m) : api('PATCH', 'sortie/' + s.id, JSON.stringify(m))).then(r => {
+    for (const l of [s, miennes.find(q => q.id === s.id)]) if (l) for (const k of ['nom', 'note', 'photos', 'maj']) l[k] = r[k] ?? l[k];
+    if (!choisie) { const y = pages.scrollTop; dessiner(); pages.scrollTop = y; } dire('C’est noté', 1400);
+  }).catch(erreur); };
   async function garmin(b) { b.disabled = true; dire('Je regarde chez Garmin…', 6e5); try { const r = await api('POST', 'garmin'); await recharger(r.nouvelles.length ? '' : r.photos ? pl(r.photos, 'nouvelle photo') : 'Rien de nouveau chez Garmin'); if (r.a_reprendre) setTimeout(() => dire(`${pl(r.a_reprendre, 'sortie')} pas encore prête${r.a_reprendre > 1 ? 's' : ''} chez Garmin. Relance la synchro dans quelques minutes`, 8000), r.nouvelles.length ? 6200 : 0); } catch (e) { erreur(e); } b.disabled = false; }
   let sur = 0; async function retirer() { if (Date.now() - sur > 4000) { sur = Date.now(); return dire('Touche encore une fois pour retirer cette sortie'); } try { await (perso ? Carnets.retirer(choisie.id) : api('DELETE', 'sortie/' + choisie.id)); fermer(); await recharger('Sortie retirée'); } catch (e) { erreur(e); } }
   async function retirerCarte() { if (Date.now() - sur > 4000) { sur = Date.now(); return dire('Touche encore une fois pour retirer cette carte'); } const { nom } = amis.find(a => a.id === qui); amis = await Carnets.retirerAmi(qui); basculer('moi'); dire(`Carte de ${esc(nom)} retirée`); }
@@ -319,6 +324,7 @@
     }
   });
   async function envoyer() {
+    await note;
     const monVelo = perso ? await Carnets.velo() : await fetch('data/velo.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => t ? JSON.parse(t.slice(t.indexOf('=') + 1)) : null), fichier = await Carnets.fichier(miennes, monVelo);
     if (!large.matches && navigator.canShare?.({ files: [fichier] })) try { await navigator.share({ files: [fichier] }); return dialogue.close(); } catch (e) { if (e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = fichier.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
@@ -326,7 +332,7 @@
   }
   async function recevoir(f, aqui) {
     const r = await Carnets.recevoir(f, perso, Carnets.demander(dialogue), aqui); if (!r) return; if (r.propre) return dire('C’est ta propre carte');
-    if (r.moi) { const n = r.ajoutees; amis = await Carnets.amis(); if (qui !== 'moi') basculer('moi'); return recharger(n ? pl(n, 'sortie') + ' retrouvée' + (n > 1 ? 's' : '') : ''); }
+    if (r.moi) { const n = r.ajoutees, c = r.changees; amis = await Carnets.amis(); if (qui !== 'moi') basculer('moi'); return recharger(n ? pl(n, 'sortie') + ' retrouvée' + (n > 1 ? 's' : '') : c ? pl(c, 'sortie') + ' mise' + (c > 1 ? 's' : '') + ' à jour' : ''); }
     amis = r.amis; basculer(r.ami, true); dire(`<span><b>${esc(r.carte.nom)}</b>${pl(r.carte.sorties.length, 'sortie')}</span>`);
   }
   let survol = 0; for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListener(ev, e => {

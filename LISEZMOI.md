@@ -20,16 +20,16 @@ La vignette en bas à gauche passe de l'exploration au plan. Les lieux à décou
 `atelier.html` (**Carte | Atelier**, en haut) : le vélo en 3D, chaque pièce avec son âge et ses kilomètres.
 À l'ouverture, seules les pièces à prévoir portent un point ; ouvrir une famille montre ses étiquettes, le bouton **Étiquettes** les montre toutes.
 Toucher une pièce pour noter un changement (son compteur repart de zéro), un entretien, ou ajuster son repère d'usure.
-Les flèches de chaque côté (ou ← →) passent d'un vélo à l'autre. Les anciens se regardent, sans carnet à tenir.
+Les flèches de chaque côté (ou ← →) passent d'un vélo à l'autre, dans l'ordre de `autres`, le vélo principal en dernier. Un vélo gardé à côté du principal a son propre carnet, sans kilomètres puisque les sorties ne disent pas lequel roulait : l'usure y suit seulement l'âge des pièces.
 Les kilomètres viennent des sorties : chacune compte pour le vélo que j'avais ce jour-là, d'après les dates d'arrivée et de fin.
 Ajouter d'anciennes sorties met donc tous les compteurs à jour.
 
 Pour les trajets sans GPS, toucher le kilométrage en haut du panneau et recopier le compteur du vélo (le champ « Total km » de l'Edge) : c'est un relevé.
 Ce que les sorties n'expliquent pas entre deux relevés est réparti jour par jour, et chaque pièce en prend sa part. Après le dernier relevé, seules les sorties s'ajoutent.
 Un relevé est un total : importer une sortie en retard ou en relever un autre ne compte rien deux fois. Il se retire dans **Carnet**.
-En haut de la carte, « en tout » ajoute ces kilomètres sans trace à ceux des sorties, tous vélos confondus.
+En haut de la carte, « en tout » ajoute ces kilomètres sans trace à ceux des sorties. Ceux des vélos gardés à côté du principal, inconnus, n'y sont pas.
 
-Dans `data/velo.js`, `autres` liste les anciens vélos, `entre` marque une pose dont la date est approximative (`le` est alors le milieu),
+Dans `data/velo.js`, `autres` liste les autres vélos, `usage` est la mention sous le nom (gravel, vélotaf…), `millesime` l'année du modèle, `modifie` la date d'une refonte, `raison` ce qui est arrivé à un vélo parti (perdu, vendu…), `depuis` et `fin` peuvent n'être qu'une année, `usure: false` (ou l'absence de `depuis`) montre les pièces d'un autre vélo sans âge ni carnet, `entre` marque une pose dont la date est approximative (`le` est alors le milieu),
 et `sans_trace` les sorties sans GPS : absentes de la carte, mais leurs kilomètres comptent pour les pièces.
 
 ## La première fois
@@ -60,7 +60,7 @@ python3 atelier.py exporter   # prépare publication/, à déposer chez un hébe
 Ce site ne contient aucune de mes sorties. Chacun y ajoute les siennes (GPX, FIT, TCX, ou l'archive zip de Garmin, Strava ou Suunto),
 elles restent dans son navigateur. Pour changer d'appareil : **Partager > Créer ma carte à envoyer**, puis ouvrir ce fichier là-bas.
 Pour y mettre les miennes : dans mon atelier, créer ma carte, puis l'ouvrir sur le site avec **Mes sorties** (ou **Atelier > Ma carte**).
-Le site ne renvoie rien à mon atelier : je note mes entretiens ici, puis je refais le fichier. Entre deux carnets de vélo, le site garde le plus récent.
+Le site ne renvoie rien à mon atelier : je note mes entretiens ici, puis je refais le fichier. Entre deux carnets de vélo, le site garde le plus récent. Les sorties renommées et leurs notes suivent la même règle.
 À refaire après de nouvelles sorties : seules les nouvelles s'ajoutent.
 Les photos et la synchro Garmin n'existent qu'avec `atelier.py`.
 
@@ -93,7 +93,8 @@ Pour publier quand même mes sorties, en lecture seule : `python3 atelier.py exp
 | `js/carnets.js` | ce que garde le navigateur : mes sorties et les cartes des amis |
 | `js/panneau.js` | le panneau repliable, commun aux deux pages |
 | `js/entretien.js` | les pièces du vélo, leurs repères d'usure et le calcul des âges |
-| `js/velo3d.js` | les vélos, pièce par pièce, en millimètres ; leurs cotes sont dans `MODELES` |
+| `js/velo3d.js` | les vélos en 3D, pièce par pièce, en millimètres : l'outillage, le BMC et le Triban |
+| `js/velos.js` | le Bianchi, le Rockrider, le Sunn et le Peugeot ; chacun donne ses cotes et monte ses propres pièces (`montage`) |
 | `js/scene.js`, `js/atelier.js` | le décor et la caméra de l'atelier ; son panneau et ses étiquettes |
 | `fond/` | relief, arbres, cols, lacs, rivières et grandes routes vus de loin, fabriqués une fois par `outils/fabriquer_fond.py` |
 | `data/demo.js`, `photos/demo-*` | sorties d'exemple, cachées dès la première vraie sortie |

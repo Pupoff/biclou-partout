@@ -334,8 +334,13 @@ def charger_velo():
     return {"depuis": None, "journal": [], "modeles": {}, "reperes": {}, **velo}
 
 
-def noter_velo(m):
-    """Applique une modification : date d'arrivée du vélo, intervention, modèle d'une pièce ou repère d'usure."""
+def maintenant():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def noter_velo(m, rang=0):
+    """Applique une modification : date d'arrivée du vélo, intervention, modèle d'une pièce ou repère d'usure.
+    rang : 0 pour le vélo principal, sinon sa place dans « autres », à partir de 1."""
     def jour(v):
         try:
             d = date.fromisoformat(str(v)[:10])
@@ -353,7 +358,13 @@ def noter_velo(m):
     if not isinstance(m, dict):
         raise Souci("Demande illisible")
     with verrou:
-        velo = charger_velo()
+        tout = velo = charger_velo()
+        if rang:
+            if not 0 < rang <= len(tout.get("autres", [])) or tout["autres"][rang - 1].get("fin"):
+                raise Souci("Ce vélo n’a pas de carnet")
+            velo = tout["autres"][rang - 1]
+            for champ, vide in (("journal", []), ("modeles", {}), ("reperes", {})):
+                velo.setdefault(champ, vide)
         if "depuis" in m:
             velo["depuis"] = jour(m["depuis"])[:10]
         if "ajouter" in m:
@@ -384,9 +395,9 @@ def noter_velo(m):
                 raise Souci("Ce repère est illisible")
             velo["reperes"][piece(k)] = {**velo["reperes"].get(k, {}), **propre}
         velo["journal"].sort(key=lambda e: e["le"], reverse=True)
-        velo["maj"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")  # le carnet le plus récent l'emporte quand on ouvre un fichier
-        ecrire(VELO, PREFIXE_VELO + json.dumps(velo, ensure_ascii=False, indent=1))
-        return velo
+        tout["maj"] = maintenant()  # le carnet le plus récent l'emporte quand on ouvre un fichier
+        ecrire(VELO, PREFIXE_VELO + json.dumps(tout, ensure_ascii=False, indent=1))
+        return tout
 
 
 # ---------------------------------------------------------------- Garmin
@@ -526,6 +537,8 @@ class Atelier(SimpleHTTPRequestHandler):
                 return {"sortie": s["id"], "neuve": neuve}
             case ("POST", "velo"):
                 return noter_velo(json.loads(corps))
+            case ("POST", "velo", rang) if rang.isdigit():
+                return noter_velo(json.loads(corps), int(rang))
             case ("PATCH", "sortie", cle):
                 modif = json.loads(corps)
                 with verrou:
@@ -534,6 +547,7 @@ class Atelier(SimpleHTTPRequestHandler):
                     for champ, taille in (("nom", 80), ("note", 4000)):
                         if champ in modif:
                             s[champ] = str(modif[champ]).strip()[:taille]
+                            s["maj"] = maintenant()
                     for p in s["photos"]:
                         if p["f"] == modif.get("photo"):
                             p["legende"] = str(modif.get("legende", "")).strip()[:200]
